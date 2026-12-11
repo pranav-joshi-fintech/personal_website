@@ -113,6 +113,7 @@ export default function Trainer() {
     const [filtersOpen, setFiltersOpen] = useState(false);
     const [saveOpen, setSaveOpen] = useState(false);
     const [answerOpen, setAnswerOpen] = useState(false);
+    const [timerOn, setTimerOn] = useState(() => localStorage.getItem("m135:timer") !== "off");
     const [hintOpen, setHintOpen] = useState(false);
     const [hintUsed, setHintUsed] = useState(false);
     const [glossaryOpen, setGlossaryOpen] = useState(false);
@@ -211,7 +212,8 @@ export default function Trainer() {
     useEffect(() => {
         localStorage.setItem("m135:filters", JSON.stringify(filters));
         localStorage.setItem("m135:kind", kind);
-    }, [filters, kind]);
+        localStorage.setItem("m135:timer", timerOn ? "on" : "off");
+    }, [filters, kind, timerOn]);
 
     // timer
     const done = graded !== null || revealed;
@@ -226,7 +228,7 @@ export default function Trainer() {
         if (!current || graded) return;
         const seconds = ((stoppedAt.current || clock()) - startedAt.current) / 1000;
         setElapsed(seconds);
-        const out = record(results, recent, current, kind, ok, seconds);
+        const out = record(results, recent, current, kind, ok, timerOn ? seconds : 0);
         setResults(out.results);
         setRecent(out.recent);
         setGraded({ ok, slow: out.slow, partial });
@@ -396,6 +398,21 @@ export default function Trainer() {
                                 options={[{ key: "all", label: "All" }, { key: "new", label: "New" }, { key: "missed", label: "Missed" }]}
                             />
                         </Field>
+                        <div className="flex items-center justify-between">
+                            <span className="text-[13px] text-[#636366]">Timer</span>
+                            <div className="flex bg-[#eeeef0] rounded-lg p-0.5 text-[13px]">
+                                {[true, false].map((on) => (
+                                    <button
+                                        key={String(on)}
+                                        type="button"
+                                        onClick={() => setTimerOn(on)}
+                                        className={`px-3 h-7 rounded-md ${timerOn === on ? "bg-white shadow-sm font-medium" : "text-[#636366]"}`}
+                                    >
+                                        {on ? "On" : "Off"}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
                         <div className="flex items-center justify-between pt-1 text-[12px] text-[#8e8e93]">
                             <span>{pool.length} questions match</span>
                             <button type="button" className="text-[#1f5fd6]" onClick={() => setF({ topic: "all", marks: "all", status: "all" })}>Reset filters</button>
@@ -424,8 +441,12 @@ export default function Trainer() {
             {current && (
                 <div className="relative z-10 shrink-0 bg-white border-b border-[#e3e3e8]">
                     <div className="flex items-center gap-1.5 sm:gap-2 h-12 px-2 sm:px-4">
-                        <div className={`tabular-nums text-[17px] font-semibold ${!graded && over ? "text-[#d63a2f]" : "text-[#1c1c1e]"}`}>{fmt(elapsed)}</div>
-                        <div className="hidden sm:block text-[12px] text-[#8e8e93] whitespace-nowrap">/ {fmt(budget)}</div>
+                        {timerOn && (
+                            <>
+                                <div className={`tabular-nums text-[17px] font-semibold ${!graded && over ? "text-[#d63a2f]" : "text-[#1c1c1e]"}`}>{fmt(elapsed)}</div>
+                                <div className="hidden sm:block text-[12px] text-[#8e8e93] whitespace-nowrap">/ {fmt(budget)}</div>
+                            </>
+                        )}
                         {f.order === "smart" && reason && <div className="hidden md:block text-[12px] text-[#8e8e93] truncate ml-1">· {reason}</div>}
                         <div className="flex-1" />
                         {kind === "mcq" ? (
@@ -496,9 +517,11 @@ export default function Trainer() {
                             {graded ? "Next →" : "Skip"}
                         </button>
                     </div>
-                    <div className="h-[3px] bg-[#eeeef0]">
-                        <div className={`h-full ${over ? "bg-[#d63a2f]" : "bg-[#1f5fd6]"}`} style={{ width: `${Math.min(100, (elapsed / Math.max(budget, 1)) * 100)}%` }} />
-                    </div>
+                    {timerOn && (
+                        <div className="h-[3px] bg-[#eeeef0]">
+                            <div className={`h-full ${over ? "bg-[#d63a2f]" : "bg-[#1f5fd6]"}`} style={{ width: `${Math.min(100, (elapsed / Math.max(budget, 1)) * 100)}%` }} />
+                        </div>
+                    )}
 
                     {kind === "written" && !revealed && hintOpen && current && (
                         <div className="absolute right-2 sm:right-4 top-full mt-2 w-[min(460px,calc(100vw-16px))] max-h-[60vh] overflow-y-auto bg-white rounded-xl border border-[#e3e3e8] shadow-xl p-4 space-y-3">
@@ -516,7 +539,7 @@ export default function Trainer() {
                                     {graded.ok
                                         ? graded.slow
                                             ? `Correct, but over the ${current.marks}-minute target.`
-                                            : "Correct, within time."
+                                            : (timerOn ? "Correct, within time." : "Correct.")
                                         : graded.partial
                                           ? "Partial marks. It'll come back until the proof is airtight."
                                           : "Not this time. It'll come back."}
