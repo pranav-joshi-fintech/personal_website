@@ -13,17 +13,17 @@
   },
   "contactBar2": {
     "visible": true,
-    "text": "[joshipn2018@gmail.com](mailto:joshipn2018@gmail.com) and [pranav.joshi@uwaterloo.ca](mailto:pranav.joshi@uwaterloo.ca) and [LinkedIn](https://www.linkedin.com/in/pranav-joshi-fintech)"
+    "text": "[joshipn2018@gmail.com](mailto:joshipn2018@gmail.com), [pranav.joshi@uwaterloo.ca](mailto:p42joshi@uwaterloo.ca) and [LinkedIn](https://www.linkedin.com/in/pranav-joshi-fintech)"
   },
-  "footer": "Thank you for reading. I can be reached at either email below.",
+  "footer": "Thanks for reading. You can reach me at any of these:",
   "ultraFooter": {
     "visible": false,
     "text": "Forked from [Michael Ferreira](https://michaelferreira.me)"
   },
   "intro": [
-    "I am Pranav Joshi, and I study [Mathematics and Business Administration](yellow) at the University of Waterloo. I grew up believing that numbers tell stories, and I have spent the years since trying to listen carefully to what they say.",
-    "My work lives where three languages meet: the precision of [mathematical optimization](blue), the logic of [computer science](green), and the judgment of [business analysis](orange). I have shipped production AI and automation systems at three companies, from an account-merging workflow that consolidates duplicates across 150K+ customer accounts to a GPT and RAG system that analyses 3,000 pages of leases. Together they save those teams about $29K CAD and 500+ hours every year.",
-    "I am shaped as much by the competitions I have entered and the cases I have argued as by the contracts I have delivered. What moves me is curiosity, a stubborn love of mathematics, and the conviction that a well posed problem is already half solved. If any of this speaks to you, please reach out."
+    "I'm a Math and Business Administration student at the University of Waterloo. I'm most interested in operations research: turning messy business problems into optimization problems, then solving them.",
+    "I've built AI and automation tools for three companies. The biggest was at Othership, where I wrote a workflow that merges duplicate customer accounts across 150K+ accounts, plus a GPT tool that reads 3,000+ pages of leases. Together these tools save those teams about [$29K CAD and 500+ hours a year](green).",
+    "Outside of work I enter competitions and case challenges, and I study optimization on my own. Right now that's MIT's graduate course on [convex analysis](blue). If you're working on something in this space, I'd like to hear about it."
   ],
   "education": [
     {

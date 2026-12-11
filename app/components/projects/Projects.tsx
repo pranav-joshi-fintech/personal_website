@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Image from "next/image";
 import { GitHubIcon } from "@/app/icons/Icons";
 import { SectionHeading } from "@/app/components/SectionHeading";
 import projectsData from "@/data/projects.json";
@@ -10,6 +11,7 @@ type Project = {
     description: string;
     url?: string;
     githubUrl?: string | null;
+    image?: string;
     technologies: string[];
 };
 
@@ -43,6 +45,17 @@ function ProjectCard({ project }: { project: Project }) {
             className={`project-card${centred ? " project-card-centred" : ""}`}
             aria-label={`Open ${project.title}`}
         >
+            {project.image && (
+                <div className="relative aspect-video -mx-5 -mt-[1.1rem] mb-3 overflow-hidden rounded-t-[9px] border-b border-border bg-bg">
+                    <Image
+                        src={project.image}
+                        alt={`${project.title} screenshot`}
+                        fill
+                        sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
+                        className="object-cover object-top"
+                    />
+                </div>
+            )}
             <div className="flex items-start justify-between gap-2 mb-2">
                 <h3 className="font-semibold text-sm leading-snug text-text">{project.title}</h3>
                 {project.githubUrl && (

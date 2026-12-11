@@ -6,7 +6,7 @@
     "location": "Vancouver (Remote), BC",
     "startDate": "Jan 2026",
     "endDate": "Feb 2026",
-    "summary": "Engineered Python automation workflows for Jaybird Studios that save an estimated 200+ hours and $9K CAD a year. The workflows integrate the Gemini API and Google Cloud Functions with Zapier and Make, and now run the company's customer registration and customer data operations.",
+    "summary": "Built the Python automations that now run Jaybird's customer registration and customer data, connecting the Gemini API and Google Cloud Functions through Zapier and Make. Estimated to save 200+ hours and $9K CAD a year.",
     "technologies": ["Python", "Gemini API", "Google Cloud Functions", "Zapier", "Make"]
   },
   {
@@ -16,7 +16,7 @@
     "location": "Vancouver (Remote), BC",
     "startDate": "Nov 2025",
     "endDate": "Jan 2026",
-    "summary": "Generated an estimated $8K CAD in annual savings for Lagree West by optimizing SQL queries and integrating the ChatGPT API into Google Cloud data pipelines for record processing and customer registration.",
+    "summary": "Sped up Lagree West's SQL queries and added the ChatGPT API to their Google Cloud pipelines for record processing and customer registration, saving an estimated $8K CAD a year.",
     "technologies": ["SQL", "OpenAI API", "Google Cloud", "Python"]
   },
   {
@@ -26,8 +26,8 @@
     "location": "Toronto (Hybrid), ON",
     "startDate": "Sep 2025",
     "endDate": "Nov 2025",
-    "summary": "Built an AI-powered financial assistant for Gen Z with Interac's Innovation team. Led customer discovery on Gen Z budgeting and saving habits, and translated the findings into user personas and product hypotheses, then into prioritized product requirements. Coordinated sprint execution with Interac mentors and presented the prototype and final business case to Interac executives.",
-    "technologies": ["Product Strategy", "Customer Discovery", "Python", "Flask", "Cohere API"]
+    "summary": "Project manager on an AI financial assistant for Gen Z, built with Interac's innovation team. I ran the customer research on how Gen Z budgets and saves, turned it into product requirements, ran sprints with Interac mentors, and pitched the prototype and business case to Interac executives.",
+    "technologies": ["Python", "Flask", "Cohere API"]
   },
   {
     "title": "AI and Automation Software Engineering Intern",
@@ -37,7 +37,7 @@
     "location": "Toronto, ON",
     "startDate": "May 2025",
     "endDate": "Aug 2025",
-    "summary": "Saved Othership $12K+ CAD and 300+ hours a year through production AI and automation systems. Engineered and deployed an account-merging workflow on the MarianaTek API that consolidates duplicate customer accounts across a system handling 150K+ accounts annually. Also built GPT and RAG applications on Google Cloud, including an AI support bot and a lease-analysis system for over 3,000 pages of lease documents.",
+    "summary": "Built production AI and automation tools that save Othership $12K+ CAD and 300+ hours a year. The main one merges duplicate customer accounts through the MarianaTek API, across a system with 150K+ accounts. I also built an AI support bot and a GPT/RAG tool that analyzes 3,000+ pages of leases, both on Google Cloud.",
     "technologies": ["Python", "MarianaTek API", "GPT", "RAG", "Google Cloud"]
   },
     {
@@ -47,7 +47,7 @@
     "location": "Brampton, ON",
     "startDate": "Jun 2025",
     "endDate": "May 2026",
-    "summary": "Taught aviation, flight physics, leadership and project management to a class of roughly 30 cadets as a Senior Cadet in 132 Spitfire Squadron.",
-    "technologies": ["Public Speaking", "Leadership", "Teaching", "Project Management"]
+    "summary": "Taught aviation, flight physics, leadership and project management to a class of about 30 cadets in 132 Spitfire Squadron.",
+    "technologies": []
   }
 ]

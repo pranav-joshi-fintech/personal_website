@@ -1,8 +1,40 @@
 [
   {
+    "title": "Passenger-Driver Route Optimizer",
+    "description": "ALNS routing that matches the proven optimum on 92% of test cases, plus a PyTorch demand forecaster and a live pygame visualizer.",
+    "githubUrl": "https://github.com/pranav-joshi-fintech/Passenger-Driver-Route-Optimizer",
+    "image": "/projects/route_optimizer.png",
+    "technologies": [
+      "Python",
+      "ALNS",
+      "PyTorch",
+      "SciPy",
+      "Pygame"
+    ]
+  },
+  {
+    "title": "Reinsurance Pricing Optimizer",
+    "description": "Excess-of-loss tower on real CAS loss data that cuts 99% tail risk by 30%, plus a CVaR-constrained LP for quota-share cessions.",
+    "githubUrl": "https://github.com/pranav-joshi-fintech/Reinsurance-Pricing-Optimizer",
+    "image": "/projects/reinsurance.png",
+    "technologies": [
+      "Python",
+      "Linear Programming",
+      "CVaR",
+      "SciPy",
+      "Monte Carlo"
+    ]
+  },
+  {
     "title": "AI Powered Financial Assistant",
     "description": "Agentic RAG assistant on the OpenAI API, pitched to executives at Interac's Toronto headquarters during the Youth Innovation Program.",
     "githubUrl": "https://github.com/pranav-joshi-fintech/interacGPT",
-    "technologies": ["RAG", "OpenAI API", "Python", "Figma", "UX Architecture"]
+    "technologies": [
+      "RAG",
+      "OpenAI API",
+      "Python",
+      "Figma",
+      "UX Architecture"
+    ]
   }
 ]
