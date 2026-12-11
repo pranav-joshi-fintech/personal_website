@@ -71,15 +71,15 @@ At an intersection point ($x, y \ne 0$ since $b \ne 0$) the product of the slope
         t`$y' = re^{rx}$, $y'' = r^2e^{rx}$, so $(r^2 + r - 6)e^{rx} = 0$. Since $e^{rx} > 0$: $r^2 + r - 6 = (r + 3)(r - 2) = 0$.`],
 
     // ---- linear approximation & Newton ----
-    ["approx", 4, t`Use a linear approximation to estimate $\sqrt[3]{28}$.`, t`$\sqrt[3]{28} \approx 3 + \frac{1}{27} = \frac{82}{27}$`,
+    ["approx", 4, t`Use linearization to estimate $\sqrt[3]{28}$.`, t`$\sqrt[3]{28} \approx 3 + \frac{1}{27} = \frac{82}{27}$`,
         t`$f(x) = x^{1/3}$ at $a = 27$: $f(27) = 3$, $f'(27) = \frac{1}{3}\cdot 27^{-2/3} = \frac{1}{27}$.
 $L(28) = 3 + \frac{1}{27}(1) = \frac{82}{27} \approx 3.0370$.`],
-    ["approx", 3, t`Use a linear approximation to estimate $\ln(1.02)$.`, t`$\approx 0.02$`,
+    ["approx", 3, t`Use linearization to estimate $\ln(1.02)$.`, t`$\approx 0.02$`,
         t`$f(x) = \ln x$ at $a = 1$: $f(1) = 0$, $f'(1) = 1$, so $L(x) = x - 1$ and $\ln(1.02) \approx 0.02$.`],
-    ["approx", 5, t`Find the linearization of $f(x) = \sqrt{1 + x}$ at $x = 0$, use it to estimate $\sqrt{1.1}$, and say whether the estimate is too big or too small.`, t`$L(x) = 1 + \frac{x}{2}$; $\sqrt{1.1} \approx 1.05$, an overestimate.`,
+    ["approx", 5, t`Use linearization to estimate $\sqrt{1.1}$. Is your estimate too big or too small?`, t`$L(x) = 1 + \frac{x}{2}$; $\sqrt{1.1} \approx 1.05$, an overestimate.`,
         t`$f(0) = 1$, $f'(0) = \frac{1}{2}$, so $L(x) = 1 + \frac{x}{2}$ and $\sqrt{1.1} \approx 1.05$.
 $f''(x) = -\frac{1}{4}(1 + x)^{-3/2} < 0$, so $f$ is concave down and lies below its tangent line: the estimate is too big.`],
-    ["approx", 5, t`Use the linear approximation of $\tan x$ at $\frac{\pi}{4}$ to estimate $\tan(0.8)$.`, t`$\approx 1 + 2\left(0.8 - \frac{\pi}{4}\right) \approx 1.0292$`,
+    ["approx", 5, t`Use linearization to estimate $\tan(0.8)$.`, t`$\approx 1 + 2\left(0.8 - \frac{\pi}{4}\right) \approx 1.0292$`,
         t`$\tan\frac{\pi}{4} = 1$ and $\sec^2\frac{\pi}{4} = 2$, so $L(x) = 1 + 2\left(x - \frac{\pi}{4}\right)$.
 $0.8 - \frac{\pi}{4} \approx 0.014602$, so $\tan(0.8) \approx 1.0292$.`],
     ["approx", 6, t`Apply Newton's method to $f(x) = x^3 - 2x - 5$ with $x_0 = 2$. Find $x_1$ and $x_2$.`, t`$x_1 = 2.1$, $x_2 \approx 2.094568$`,
@@ -97,14 +97,14 @@ So $|x_n| = 2^n|x_0| \to \infty$: the iterates move away from the root $0$.`],
     ["approx", 5, t`The radius of a sphere is measured as $10$ cm with a possible error of $0.1$ cm. Use differentials to estimate the maximum error in the computed volume, and the relative error.`, t`About $40\pi \approx 126$ cm³, a relative error of about $3\%$.`,
         t`$V = \frac{4}{3}\pi r^3$, so $dV = 4\pi r^2\,dr = 4\pi(100)(0.1) = 40\pi$ cm³.
 Relative error: $\frac{dV}{V} = 3\frac{dr}{r} = 3(0.01) = 0.03$.`],
-    ["approx", 3, t`Use a linear approximation to estimate $e^{0.05}$.`, t`$\approx 1.05$`,
+    ["approx", 3, t`Use linearization to estimate $e^{0.05}$.`, t`$\approx 1.05$`,
         t`At $a = 0$: $e^0 = 1$ and $(e^x)' = 1$, so $L(x) = 1 + x$ and $e^{0.05} \approx 1.05$.`],
     ["approx", 6, t`Prove that $\sqrt{1 + x} \le 1 + \frac{x}{2}$ for all $x \ge -1$.`, t`Show $g(x) = 1 + \frac{x}{2} - \sqrt{1 + x}$ has minimum $0$ at $x = 0$.`,
         t`$g(0) = 0$ and $g'(x) = \frac{1}{2} - \frac{1}{2\sqrt{1 + x}}$ for $x > -1$.
 $g'(x) < 0$ for $-1 < x < 0$ and $g'(x) > 0$ for $x > 0$, so $g$ has its minimum at $x = 0$ (and $g(-1) = \frac{1}{2} \ge 0$). Hence $g(x) \ge 0$. $\blacksquare$`],
-    ["approx", 4, t`Find the linearization of $(1 + x)^k$ at $x = 0$ and use it to estimate $(1.01)^{10}$.`, t`$L(x) = 1 + kx$; $(1.01)^{10} \approx 1.1$`,
+    ["approx", 4, t`Use linearization to estimate $(1.01)^{10}$.`, t`$L(x) = 1 + kx$; $(1.01)^{10} \approx 1.1$`,
         t`$f(0) = 1$ and $f'(0) = k$, so $L(x) = 1 + kx$. With $k = 10$, $x = 0.01$: $(1.01)^{10} \approx 1.1$.`],
-    ["approx", 5, t`Use the linear approximation of $\cos x$ at $x = \frac{\pi}{3}$ to estimate $\cos 61^\circ$.`, t`$\approx \frac{1}{2} - \frac{\sqrt{3}}{2}\cdot\frac{\pi}{180} \approx 0.4849$`,
+    ["approx", 5, t`Use linearization to estimate $\cos 61^\circ$.`, t`$\approx \frac{1}{2} - \frac{\sqrt{3}}{2}\cdot\frac{\pi}{180} \approx 0.4849$`,
         t`$61^\circ = \frac{\pi}{3} + \frac{\pi}{180}$. $L(x) = \cos\frac{\pi}{3} - \sin\frac{\pi}{3}\left(x - \frac{\pi}{3}\right) = \frac{1}{2} - \frac{\sqrt{3}}{2}\left(x - \frac{\pi}{3}\right)$.
 So $\cos 61^\circ \approx 0.5 - 0.8660\cdot 0.017453 \approx 0.4849$. (Angles must be in radians.)`],
     ["approx", 5, t`Apply one step of Newton's method to solve $x = \cos x$, starting from $x_0 = 1$.`, t`$x_1 = 1 - \frac{1 - \cos 1}{1 + \sin 1} \approx 0.7504$`,
@@ -112,7 +112,7 @@ So $\cos 61^\circ \approx 0.5 - 0.8660\cdot 0.017453 \approx 0.4849$. (Angles mu
 $x_1 = 1 - \frac{1 - \cos 1}{1 + \sin 1} \approx 1 - \frac{0.459698}{1.841471} \approx 0.750364$.`],
     ["approx", 3, t`For $f(x) = x^2$, show that the error of the linear approximation at $a$ is exactly $h^2$, where $h = x - a$.`, t`$f(a + h) - L(a + h) = h^2$`,
         t`$L(x) = a^2 + 2a(x - a)$. Then $f(a + h) - L(a + h) = (a + h)^2 - a^2 - 2ah = h^2$.`],
-    ["approx", 4, t`Use a linear approximation to estimate $\sqrt{99.8}$.`, t`$\approx 9.99$`,
+    ["approx", 4, t`Use linearization to estimate $\sqrt{99.8}$.`, t`$\approx 9.99$`,
         t`$f(x) = \sqrt{x}$ at $a = 100$: $f(100) = 10$, $f'(100) = \frac{1}{20}$.
 $L(99.8) = 10 + \frac{1}{20}(-0.2) = 9.99$.`],
 ];

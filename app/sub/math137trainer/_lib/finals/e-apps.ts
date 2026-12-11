@@ -61,7 +61,7 @@ Signs: $f' > 0$ for $x < 0$, $< 0$ on $(0, 2)$, $> 0$ for $x > 2$. So $f(0) = 0$
     ["apps", 6, t`Two positive numbers add to $20$. Find them if the product of one with the square of the other is as large as possible.`, t`$\frac{20}{3}$ and $\frac{40}{3}$ (product $\frac{32000}{27}$)`,
         t`Maximize $P(y) = (20 - y)y^2$ on $[0, 20]$. $P'(y) = 40y - 3y^2 = y(40 - 3y) = 0$ at $y = \frac{40}{3}$.
 $P(0) = P(20) = 0$, so the max is at $y = \frac{40}{3}$, $x = \frac{20}{3}$, with $P = \frac{20}{3}\cdot\frac{1600}{9} = \frac{32000}{27}$.`],
-    ["apps", 4, t`Use the second derivative test to classify the critical points of $f(x) = x^3 - 6x^2 + 9x + 1$.`, t`Local max $f(1) = 5$; local min $f(3) = 1$.`,
+    ["apps", 4, t`Classify the critical points of $f(x) = x^3 - 6x^2 + 9x + 1$.`, t`Local max $f(1) = 5$; local min $f(3) = 1$.`,
         t`$f'(x) = 3(x - 1)(x - 3)$ and $f''(x) = 6x - 12$.
 $f''(1) = -6 < 0$: local max $f(1) = 5$. $f''(3) = 6 > 0$: local min $f(3) = 1$.`],
     ["apps", 6, t`A $2$ m tall person walks away from a $6$ m lamppost at $1.5$ m/s. How fast is their shadow lengthening, and how fast is the tip of the shadow moving?`, t`Shadow grows at $0.75$ m/s; the tip moves at $2.25$ m/s.`,

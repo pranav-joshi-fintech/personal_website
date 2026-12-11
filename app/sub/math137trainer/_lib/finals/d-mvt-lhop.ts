@@ -23,7 +23,7 @@ Since $c > 0$, $\frac{1}{1 + c} < 1$, so $\ln(1 + x) < x$. $\blacksquare$`],
 A function with zero derivative on an interval is constant (by the MVT), so $g(x) = g(1) = \frac{\pi}{4} + \frac{\pi}{4} = \frac{\pi}{2}$. $\blacksquare$`],
     ["mvt", 4, t`Suppose $f(0) = -3$ and $f'(x) \le 5$ for all $x$. What is the largest possible value of $f(2)$? Justify.`, t`$7$`,
         t`By the MVT, $f(2) - f(0) = 2f'(c) \le 10$, so $f(2) \le 7$. The function $f(x) = 5x - 3$ attains it.`],
-    ["mvt", 6, t`Use the MVT to prove that $\sqrt{1 + x} < 1 + \frac{x}{2}$ for $x > 0$.`, t`MVT on $\sqrt{1 + t}$ over $[0, x]$.`,
+    ["mvt", 6, t`Prove that $\sqrt{1 + x} < 1 + \frac{x}{2}$ for $x > 0$.`, t`MVT on $\sqrt{1 + t}$ over $[0, x]$.`,
         t`By the MVT there is $c \in (0, x)$ with $\sqrt{1 + x} - 1 = \frac{x}{2\sqrt{1 + c}}$.
 Since $c > 0$, $\sqrt{1 + c} > 1$, so $\sqrt{1 + x} - 1 < \frac{x}{2}$. $\blacksquare$`],
     ["mvt", 6, t`Prove that if $f'(x) > 0$ for all $x \in (a, b)$, then $f$ is strictly increasing on $(a, b)$.`, t`MVT on $[x_1, x_2]$.`,
@@ -37,7 +37,7 @@ So $g$ is strictly increasing on $[1, \infty)$ and $g(x) > g(1) = 0$ for $x > 1$
 If $f$ had three roots $a < b < d$, Rolle's Theorem would give roots of $f'$ in $(a, b)$ and in $(b, d)$, two different roots. Contradiction. $\blacksquare$`],
     ["mvt", 3, t`Find the $c$ guaranteed by the MVT for $f(x) = \sqrt{x}$ on $[1, 9]$.`, t`$c = 4$`,
         t`The average slope is $\frac{3 - 1}{8} = \frac{1}{4}$, and $f'(c) = \frac{1}{2\sqrt{c}} = \frac{1}{4}$ gives $\sqrt{c} = 2$, so $c = 4$.`],
-    ["mvt", 6, t`Use the MVT to show $10 + \frac{1}{22} < \sqrt{101} < 10 + \frac{1}{20}$.`, t`$\sqrt{101} - 10 = \frac{1}{2\sqrt{c}}$ with $100 < c < 101$.`,
+    ["mvt", 6, t`Show that $10 + \frac{1}{22} < \sqrt{101} < 10 + \frac{1}{20}$.`, t`$\sqrt{101} - 10 = \frac{1}{2\sqrt{c}}$ with $100 < c < 101$.`,
         t`By the MVT on $\sqrt{x}$ over $[100, 101]$: $\sqrt{101} - 10 = \frac{1}{2\sqrt{c}}$ for some $c \in (100, 101)$.
 Then $10 < \sqrt{c} < \sqrt{101} < 11$, so $\frac{1}{22} < \frac{1}{2\sqrt{c}} < \frac{1}{20}$. $\blacksquare$`],
     ["mvt", 5, t`$f$ is differentiable with $f(0) = 0$, $f(1) = 1$, $f(2) = 1$. Show that (a) $f'(c) = \frac{1}{2}$ for some $c \in (0, 2)$, and (b) $f'(d) = 0$ for some $d \in (1, 2)$.`, t`(a) MVT on $[0, 2]$. (b) Rolle on $[1, 2]$.`,

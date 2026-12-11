@@ -166,7 +166,7 @@ const templates: Template[] = [
             if (r() < 0.5) {
                 const L = int(r, 2, 7), k = L * L - L;
                 return {
-                    prompt: t`The sequence $a_1 = 1$, $a_{n+1} = \sqrt{${k} + a_n}$ is increasing and bounded above. Find its limit.`,
+                    prompt: t`Find $\displaystyle\lim_{n\to\infty} a_n$, where $a_1 = 1$ and $a_{n+1} = \sqrt{${k} + a_n}$.`,
                     answer: `${L}`,
                     wrong: [t`\sqrt{${k}}`, `${L + 1}`, `${1 - L}`, `${L - 1}`, `${k}`],
                     explanation: t`If $a_n \to L$ then $L = \sqrt{${k} + L}$, so $L^2 - L - ${k} = 0 = (L - ${L})(L + ${L - 1})$. All terms are positive, so $L = ${L}$.`,
@@ -517,7 +517,7 @@ const templates: Template[] = [
         make: (r) => {
             const s = int(r, 2, 10), d = nonzero(r, -4, 4), N = s * s + d;
             return {
-                prompt: t`Use the linear approximation of $\sqrt{x}$ at $x = ${s * s}$ to estimate $\sqrt{${N}}$.`,
+                prompt: t`Use linearization to estimate $\sqrt{${N}}$.`,
                 answer: fr(s * s + N, 2 * s),
                 wrong: [fr(s * s + d, s), `${s}`, fr(2 * s + d, 2), fr(2 * s * N + d, 2 * N)],
                 explanation: t`$L(x) = ${s} + \frac{1}{2\cdot ${s}}(x - ${s * s})$. So $\sqrt{${N}} \approx ${s} + \frac{${d}}{${2 * s}} = ${fr(s * s + N, 2 * s)}$.`,

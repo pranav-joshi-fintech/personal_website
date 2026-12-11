@@ -62,7 +62,7 @@ Then $x^2 + ax - 1 - a = (x - 1)(x + 1 + a)$, and the limit is $2 + a = 5$. So $
         t`For $x \ne \pm 1$, $f(x) = \frac{x + 1}{(x - 1)(x + 1)} = \frac{1}{x - 1}$.
 At $x = -1$: $f(x) \to -\frac{1}{2}$, so the discontinuity is removable.
 At $x = 1$: $\frac{1}{x - 1} \to \pm\infty$, a vertical asymptote.`],
-    ["lim", 4, t`Using $\displaystyle\lim_{u\to 0}\frac{e^u - 1}{u} = 1$, find $\displaystyle\lim_{x\to 0}\frac{e^{3x} - 1}{x}$.`, t`$3$`,
+    ["lim", 4, t`Find $\displaystyle\lim_{x\to 0}\frac{e^{3x} - 1}{x}$.`, t`$3$`,
         t`$\frac{e^{3x} - 1}{x} = 3\cdot\frac{e^{3x} - 1}{3x} \to 3\cdot 1 = 3$.`],
     ["lim", 5, t`Find $\displaystyle\lim_{x\to\infty}\frac{x + \sin x}{x + \cos x}$.`, t`$1$`,
         t`Divide by $x$: $\frac{1 + \frac{\sin x}{x}}{1 + \frac{\cos x}{x}}$. Since $\left|\frac{\sin x}{x}\right|, \left|\frac{\cos x}{x}\right| \le \frac{1}{x} \to 0$, the limit is $1$.`],
