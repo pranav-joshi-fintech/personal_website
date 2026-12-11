@@ -39,6 +39,9 @@ const LETTERS = ["A", "B", "C", "D"];
 
 // Time source for the attempt timer (only called from handlers and effects).
 const clock = () => Date.now();
+// Safari still uses prefixed fullscreen names.
+type FsDocument = Document & { webkitFullscreenEnabled?: boolean; webkitFullscreenElement?: Element | null; webkitExitFullscreen?: () => Promise<void> | void };
+type FsElement = HTMLElement & { webkitRequestFullscreen?: () => Promise<void> | void };
 const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
 type Item = FinalQ | MCQ;
@@ -108,6 +111,24 @@ export default function Trainer() {
     const [reason, setReason] = useState(init.first.reason);
     const [filtersOpen, setFiltersOpen] = useState(false);
     const [saveOpen, setSaveOpen] = useState(false);
+    const [answerOpen, setAnswerOpen] = useState(false);
+    const [canFullscreen] = useState(() => !!(document.fullscreenEnabled || (document as FsDocument).webkitFullscreenEnabled));
+    const [isFullscreen, setIsFullscreen] = useState(false);
+    useEffect(() => {
+        const sync = () => setIsFullscreen(!!(document.fullscreenElement || (document as FsDocument).webkitFullscreenElement));
+        document.addEventListener("fullscreenchange", sync);
+        document.addEventListener("webkitfullscreenchange", sync);
+        return () => {
+            document.removeEventListener("fullscreenchange", sync);
+            document.removeEventListener("webkitfullscreenchange", sync);
+        };
+    }, []);
+    const toggleFullscreen = () => {
+        const d = document as FsDocument;
+        const el = document.documentElement as FsElement;
+        if (d.fullscreenElement || d.webkitFullscreenElement) (d.exitFullscreen ? d.exitFullscreen() : d.webkitExitFullscreen?.())?.catch?.(() => {});
+        else (el.requestFullscreen ? el.requestFullscreen() : el.webkitRequestFullscreen?.())?.catch?.(() => {});
+    };
     const [pendingSave, setPendingSave] = useState<SaveFile | null>(null);
     const [saveError, setSaveError] = useState("");
     const fileInput = useRef<HTMLInputElement>(null);
@@ -128,6 +149,7 @@ export default function Trainer() {
 
     const resetAttempt = () => {
         setRevealed(false);
+        setAnswerOpen(false);
         setPicked(null);
         setGraded(null);
         setElapsed(0);
@@ -140,6 +162,7 @@ export default function Trainer() {
         stoppedAt.current = clock();
         setElapsed((stoppedAt.current - startedAt.current) / 1000);
         setRevealed(true);
+        setAnswerOpen(true);
     };
 
     const show = (k: Kind, pick: Pick) => {
@@ -233,11 +256,14 @@ export default function Trainer() {
     const over = elapsed > budget;
 
     return (
-        <div className="h-dvh flex flex-col bg-[#f2f2f7] text-[#1c1c1e] overflow-hidden" style={{ fontFamily: "var(--font-dm-sans), system-ui, sans-serif" }}>
+        <div
+            className="h-dvh flex flex-col bg-[#f2f2f7] text-[#1c1c1e] overflow-hidden select-none"
+            style={{ fontFamily: "var(--font-dm-sans), system-ui, sans-serif", WebkitUserSelect: "none", WebkitTouchCallout: "none" } as React.CSSProperties}
+        >
             {/* top bar */}
             <header className="relative z-20 flex items-center gap-2 sm:gap-3 h-14 px-3 sm:px-4 bg-white border-b border-[#e3e3e8] shrink-0">
                 <div className="leading-tight mr-1">
-                    <div className="font-semibold text-[15px]">MATH 137</div>
+                    <div className="font-semibold text-[15px] whitespace-nowrap">MATH 137</div>
                     <div className="text-[11px] text-[#8e8e93] -mt-0.5 hidden sm:block">Practice notebook</div>
                 </div>
                 <div className="flex bg-[#eeeef0] rounded-lg p-0.5 text-[13px]">
@@ -256,6 +282,19 @@ export default function Trainer() {
                 <div className="hidden md:block text-[12px] text-[#8e8e93] tabular-nums">
                     {doneCount}/{items.length} attempted
                 </div>
+                {canFullscreen && (
+                    <button
+                        type="button"
+                        onClick={toggleFullscreen}
+                        title={isFullscreen ? "Exit fullscreen" : "Fullscreen"}
+                        aria-label={isFullscreen ? "Exit fullscreen" : "Fullscreen"}
+                        className="h-8 w-8 grid place-items-center rounded-lg border border-[#e3e3e8] text-[#3a3a3c] hover:bg-black/5"
+                    >
+                        <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+                            <path d={isFullscreen ? "M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" : "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"} />
+                        </svg>
+                    </button>
+                )}
                 <button
                     type="button"
                     onClick={() => {
@@ -304,9 +343,9 @@ export default function Trainer() {
                         setFiltersOpen((o) => !o);
                         setSaveOpen(false);
                     }}
-                    className={`h-8 px-3 rounded-lg text-[13px] border ${filtersOpen ? "bg-[#e8f0fe] border-[#c6dafc] text-[#1f5fd6]" : "border-[#e3e3e8] hover:bg-black/5"}`}
+                    className={`h-8 px-3 rounded-lg text-[13px] whitespace-nowrap border ${filtersOpen ? "bg-[#e8f0fe] border-[#c6dafc] text-[#1f5fd6]" : "border-[#e3e3e8] hover:bg-black/5"}`}
                 >
-                    {f.order === "smart" ? "Smart" : "Sort"} · Filters{activeFilterCount ? ` (${activeFilterCount})` : ""}
+                    <span className="hidden sm:inline">{f.order === "smart" ? "Smart" : "Sort"} · </span>Filters{activeFilterCount ? ` (${activeFilterCount})` : ""}
                 </button>
 
                 {filtersOpen && (
@@ -344,11 +383,132 @@ export default function Trainer() {
                             <span>{pool.length} questions match</span>
                             <button type="button" className="text-[#1f5fd6]" onClick={() => setF({ topic: "all", marks: "all", status: "all" })}>Reset filters</button>
                         </div>
+                    <details className="pt-3 border-t border-[#f0f0f3]">
+                        <summary className="cursor-pointer text-[12px] text-[#8e8e93] py-1">Your topics</summary>
+                        <div className="space-y-1.5 pt-2">
+                            {TOPIC_ORDER.map((t) => (
+                                <button key={t} type="button" onClick={() => setF({ topic: t })} className="w-full text-left group">
+                                    <div className="flex justify-between text-[12px]">
+                                        <span className="group-hover:text-[#1f5fd6]">{TOPICS[t]}</span>
+                                        <span className="text-[#8e8e93] tabular-nums">{mastery[t].attempts ? `${Math.round(mastery[t].score * 100)}%` : "–"}</span>
+                                    </div>
+                                    <div className="h-1 rounded-full bg-[#eeeef0] overflow-hidden mt-0.5">
+                                        <div className="h-full bg-[#1f5fd6]" style={{ width: `${mastery[t].attempts ? mastery[t].score * 100 : 0}%` }} />
+                                    </div>
+                                </button>
+                            ))}
+                        </div>
+                    </details>
                     </div>
                 )}
             </header>
 
-            <div className="flex-1 min-h-0 flex flex-col lg:flex-row" onPointerDownCapture={(e) => {
+            {/* question bar: everything you tap lives up here, away from the writing hand */}
+            {current && (
+                <div className="relative z-10 shrink-0 bg-white border-b border-[#e3e3e8]">
+                    <div className="flex items-center gap-1.5 sm:gap-2 h-12 px-2 sm:px-4">
+                        <div className={`tabular-nums text-[17px] font-semibold ${!graded && over ? "text-[#d63a2f]" : "text-[#1c1c1e]"}`}>{fmt(elapsed)}</div>
+                        <div className="hidden sm:block text-[12px] text-[#8e8e93] whitespace-nowrap">/ {fmt(budget)}</div>
+                        {f.order === "smart" && reason && <div className="hidden md:block text-[12px] text-[#8e8e93] truncate ml-1">· {reason}</div>}
+                        <div className="flex-1" />
+                        {kind === "mcq" ? (
+                            <div className="flex gap-1 sm:gap-1.5">
+                                {(current as MCQ).choices.map((_, i) => {
+                                    const ans = (current as MCQ).answer;
+                                    const state = picked === null ? "idle" : i === ans ? "right" : i === picked ? "wrong" : "dim";
+                                    return (
+                                        <button
+                                            key={i}
+                                            type="button"
+                                            onClick={() => choose(i)}
+                                            disabled={picked !== null}
+                                            aria-label={`Answer ${LETTERS[i]}`}
+                                            className={`w-8 sm:w-9 h-9 rounded-lg border text-[14px] font-semibold transition-colors ${
+                                                state === "right"
+                                                    ? "border-[#34c759] bg-[#eafaf0] text-[#1e8e3e]"
+                                                    : state === "wrong"
+                                                      ? "border-[#ff3b30] bg-[#fdecec] text-[#d63a2f]"
+                                                      : state === "dim"
+                                                        ? "border-[#e3e3e8] opacity-40"
+                                                        : "border-[#e3e3e8] hover:border-[#1f5fd6] hover:bg-[#f5f8ff]"
+                                            }`}
+                                        >
+                                            {LETTERS[i]}
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                        ) : (
+                            !revealed && (
+                                <button type="button" onClick={reveal} className="h-9 px-3.5 rounded-lg bg-[#1f5fd6] text-white text-[14px] font-medium hover:bg-[#1a52bb]">
+                                    Show answer
+                                </button>
+                            )
+                        )}
+                        {revealed && (
+                            <button
+                                type="button"
+                                onClick={() => setAnswerOpen((o) => !o)}
+                                className={`h-9 px-2.5 sm:px-3 rounded-lg border text-[14px] ${answerOpen ? "bg-[#e8f0fe] border-[#c6dafc] text-[#1f5fd6]" : "border-[#e3e3e8] hover:bg-black/5"}`}
+                            >
+                                <span className="hidden sm:inline">{kind === "written" ? "Solution " : "Why "}</span>
+                                {answerOpen ? "▴" : "▾"}
+                            </button>
+                        )}
+                        <div className="hidden sm:block w-px h-6 bg-[#e3e3e8] mx-0.5" />
+                        <button type="button" onClick={prev} className="h-9 px-1.5 sm:px-2.5 rounded-lg text-[14px] text-[#636366] hover:bg-black/5" title="Previous (←)" aria-label="Previous question">←</button>
+                        <button
+                            type="button"
+                            onClick={next}
+                            className={`h-9 px-3 rounded-lg text-[14px] border ${graded ? "bg-[#1f5fd6] border-[#1f5fd6] text-white font-medium" : "border-[#e3e3e8] text-[#636366] hover:bg-black/5"}`}
+                            title="Skip / next (→)"
+                        >
+                            {graded ? "Next →" : "Skip"}
+                        </button>
+                    </div>
+                    <div className="h-[3px] bg-[#eeeef0]">
+                        <div className={`h-full ${over ? "bg-[#d63a2f]" : "bg-[#1f5fd6]"}`} style={{ width: `${Math.min(100, (elapsed / Math.max(budget, 1)) * 100)}%` }} />
+                    </div>
+
+                    {revealed && answerOpen && (
+                        <div className="absolute right-2 sm:right-4 top-full mt-2 w-[min(460px,calc(100vw-16px))] max-h-[60vh] overflow-y-auto bg-white rounded-xl border border-[#e3e3e8] shadow-xl p-4 space-y-3">
+                            {graded && (
+                                <div className={`text-[14px] font-medium ${graded.ok ? (graded.slow ? "text-[#b25e00]" : "text-[#1e8e3e]") : "text-[#d63a2f]"}`}>
+                                    {graded.ok ? (graded.slow ? `Correct, but over the ${current.marks}-minute target.` : "Correct, within time.") : "Not this time. It'll come back."}
+                                </div>
+                            )}
+                            {kind === "written" && (
+                                <div className="rounded-xl bg-[#f5f8ff] border border-[#dbe6fb] p-3">
+                                    <div className="text-[11px] uppercase tracking-wide text-[#1f5fd6] font-semibold mb-1">Answer</div>
+                                    <Tex src={(current as FinalQ).answer} className="text-[15px] leading-relaxed" />
+                                </div>
+                            )}
+                            <div>
+                                <div className="text-[11px] uppercase tracking-wide text-[#8e8e93] font-semibold mb-1">{kind === "written" ? "Full solution" : "Explanation"}</div>
+                                <Tex
+                                    src={kind === "written" ? (current as FinalQ).solution : (current as MCQ).explanation}
+                                    className="text-[15px] leading-relaxed [&_.katex-display]:my-2 [&_.katex-display]:overflow-x-auto [&_.katex-display]:overflow-y-hidden"
+                                />
+                            </div>
+                            {kind === "written" && !graded && (
+                                <div className="grid grid-cols-2 gap-2 pt-1">
+                                    <button type="button" onClick={() => grade(true)} className="h-11 rounded-xl bg-[#eafaf0] border border-[#34c759] text-[#1e8e3e] font-medium">Got it</button>
+                                    <button type="button" onClick={() => grade(false)} className="h-11 rounded-xl bg-[#fdecec] border border-[#ff3b30] text-[#d63a2f] font-medium">Missed it</button>
+                                </div>
+                            )}
+                            {graded && (
+                                <button type="button" onClick={next} className="w-full h-11 rounded-xl bg-[#1f5fd6] text-white font-medium text-[15px] hover:bg-[#1a52bb]">
+                                    Next question →
+                                </button>
+                            )}
+                        </div>
+                    )}
+                </div>
+            )}
+
+            <div
+                className="flex-1 min-h-0"
+                onPointerDownCapture={(e) => {
                     // a tap outside an open menu just closes it (and doesn't draw)
                     if (filtersOpen || saveOpen) {
                         e.stopPropagation();
@@ -357,8 +517,7 @@ export default function Trainer() {
                     }
                 }}
             >
-                {/* notebook */}
-                <div className="flex-1 min-h-0">
+                <div className="h-full">
                     {current ? (
                         <Notebook inkKey={current.id}>
                             <div className="flex items-baseline justify-between gap-4 mb-5">
@@ -391,109 +550,6 @@ export default function Trainer() {
                     )}
                 </div>
 
-                {/* answer panel */}
-                {current && (
-                    <aside className="shrink-0 max-h-[42%] lg:max-h-none lg:w-[360px] overflow-y-auto bg-white border-t lg:border-t-0 lg:border-l border-[#e3e3e8]">
-                        <div className="p-4 space-y-4">
-                            <div className="flex items-center gap-2">
-                                <div className={`tabular-nums text-[22px] font-semibold ${graded ? "text-[#1c1c1e]" : over ? "text-[#d63a2f]" : "text-[#1c1c1e]"}`}>
-                                    {fmt(elapsed)}
-                                </div>
-                                <div className="text-[13px] text-[#8e8e93]">/ {fmt(budget)} target</div>
-                                <div className="flex-1" />
-                                <button type="button" onClick={prev} className="h-8 px-2.5 rounded-lg text-[13px] text-[#636366] hover:bg-black/5" title="Previous (←)">←</button>
-                                <button type="button" onClick={next} className="h-8 px-3 rounded-lg text-[13px] text-[#636366] border border-[#e3e3e8] hover:bg-black/5" title="Skip / next (→)">
-                                    {graded ? "Next →" : "Skip"}
-                                </button>
-                            </div>
-                            <div className="h-1 rounded-full bg-[#eeeef0] overflow-hidden -mt-2">
-                                <div className={`h-full ${over ? "bg-[#d63a2f]" : "bg-[#1f5fd6]"}`} style={{ width: `${Math.min(100, (elapsed / Math.max(budget, 1)) * 100)}%` }} />
-                            </div>
-                            {f.order === "smart" && reason && <div className="text-[12px] text-[#8e8e93] -mt-1">Smart pick: {reason}</div>}
-
-                            {kind === "mcq" ? (
-                                <div className="grid gap-2">
-                                    {(current as MCQ).choices.map((c, i) => {
-                                        const ans = (current as MCQ).answer;
-                                        const state = picked === null ? "idle" : i === ans ? "right" : i === picked ? "wrong" : "dim";
-                                        return (
-                                            <button
-                                                key={i}
-                                                type="button"
-                                                onClick={() => choose(i)}
-                                                disabled={picked !== null}
-                                                className={`flex items-center gap-3 text-left px-3 py-2.5 rounded-xl border text-[15px] transition-colors ${
-                                                    state === "right"
-                                                        ? "border-[#34c759] bg-[#eafaf0]"
-                                                        : state === "wrong"
-                                                          ? "border-[#ff3b30] bg-[#fdecec]"
-                                                          : state === "dim"
-                                                            ? "border-[#e3e3e8] opacity-50"
-                                                            : "border-[#e3e3e8] hover:border-[#1f5fd6] hover:bg-[#f5f8ff]"
-                                                }`}
-                                            >
-                                                <span className="w-6 h-6 shrink-0 grid place-items-center rounded-full bg-[#eeeef0] text-[12px] font-semibold">{LETTERS[i]}</span>
-                                                <TexMath tex={c} />
-                                            </button>
-                                        );
-                                    })}
-                                </div>
-                            ) : !revealed ? (
-                                <button type="button" onClick={reveal} className="w-full h-11 rounded-xl bg-[#1f5fd6] text-white font-medium text-[15px] hover:bg-[#1a52bb]">
-                                    Show answer
-                                </button>
-                            ) : null}
-
-                            {revealed && (
-                                <div className="space-y-3">
-                                    {graded && (
-                                        <div className={`text-[14px] font-medium ${graded.ok ? (graded.slow ? "text-[#b25e00]" : "text-[#1e8e3e]") : "text-[#d63a2f]"}`}>
-                                            {graded.ok ? (graded.slow ? `Correct, but over the ${current.marks}-minute target.` : "Correct, within time.") : "Not this time. It'll come back."}
-                                        </div>
-                                    )}
-                                    {kind === "written" && (
-                                        <div className="rounded-xl bg-[#f5f8ff] border border-[#dbe6fb] p-3">
-                                            <div className="text-[11px] uppercase tracking-wide text-[#1f5fd6] font-semibold mb-1">Answer</div>
-                                            <Tex src={(current as FinalQ).answer} className="text-[15px] leading-relaxed" />
-                                        </div>
-                                    )}
-                                    <div>
-                                        <div className="text-[11px] uppercase tracking-wide text-[#8e8e93] font-semibold mb-1">{kind === "written" ? "Full solution" : "Explanation"}</div>
-                                        <Tex src={kind === "written" ? (current as FinalQ).solution : (current as MCQ).explanation} className="text-[15px] leading-relaxed [&_.katex-display]:my-2 [&_.katex-display]:overflow-x-auto [&_.katex-display]:overflow-y-hidden" />
-                                    </div>
-                                    {kind === "written" && !graded && (
-                                        <div className="grid grid-cols-2 gap-2 pt-1">
-                                            <button type="button" onClick={() => grade(true)} className="h-11 rounded-xl bg-[#eafaf0] border border-[#34c759] text-[#1e8e3e] font-medium">Got it</button>
-                                            <button type="button" onClick={() => grade(false)} className="h-11 rounded-xl bg-[#fdecec] border border-[#ff3b30] text-[#d63a2f] font-medium">Missed it</button>
-                                        </div>
-                                    )}
-                                    {graded && (
-                                        <button type="button" onClick={next} className="w-full h-11 rounded-xl bg-[#1f5fd6] text-white font-medium text-[15px] hover:bg-[#1a52bb]">
-                                            Next question →
-                                        </button>
-                                    )}
-                                </div>
-                            )}
-
-                            <details className="pt-2 border-t border-[#f0f0f3]">
-                                <summary className="cursor-pointer text-[12px] text-[#8e8e93] py-1">Your topics</summary>
-                                <div className="space-y-1.5 pt-2">
-                                    {TOPIC_ORDER.map((t) => (
-                                        <button key={t} type="button" onClick={() => setF({ topic: t })} className="w-full text-left group">
-                                            <div className="flex justify-between text-[12px]">
-                                                <span className="group-hover:text-[#1f5fd6]">{TOPICS[t]}</span>
-                                                <span className="text-[#8e8e93] tabular-nums">{mastery[t].attempts ? `${Math.round(mastery[t].score * 100)}%` : "–"}</span>
-                                            </div>
-                                            <div className="h-1 rounded-full bg-[#eeeef0] overflow-hidden mt-0.5">
-                                                <div className="h-full bg-[#1f5fd6]" style={{ width: `${mastery[t].attempts ? mastery[t].score * 100 : 0}%` }} />
-                                            </div>
-                                        </button>
-                                    ))}
-                                </div>
-                            </details>
-                        </div>
-                    </aside>
-                )}
             </div>
 
             {(pendingSave || saveError) && (

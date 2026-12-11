@@ -1,10 +1,10 @@
 "use client";
 
 // A GoodNotes-style page: question content on white paper, ink on top.
-// Apple Pencil (or mouse) draws; fingers pan, two fingers pinch-zoom.
+// Apple Pencil (or mouse) draws; fingers pan, two fingers pinch-zoom. Palms are ignored while writing.
 // Ink is stored in page coordinates, so it zooms with the page.
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { memo, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
 export const PAGE_WIDTH = 820;
 const MIN_WRITING_SPACE = 1100; // page units of blank paper below the question
@@ -50,6 +50,80 @@ function saveInk(key: string, strokes: Stroke[]) {
 }
 
 // ---------- drawing ----------
+/** Quadratic curves through segment midpoints, width varying with pressure, for points from index `from` on. */
+function drawSegments(ctx: CanvasRenderingContext2D, st: Stroke, from: number) {
+    const p = st.p;
+    ctx.globalCompositeOperation = st.t === "eraser" ? "destination-out" : "source-over";
+    ctx.strokeStyle = st.t === "eraser" ? "#000" : COLORS[st.c];
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    for (let i = Math.max(3, from); i < p.length; i += 3) {
+        const prevX = i === 3 ? p[0] : (p[i - 6] + p[i - 3]) / 2;
+        const prevY = i === 3 ? p[1] : (p[i - 5] + p[i - 2]) / 2;
+        ctx.beginPath();
+        ctx.lineWidth = st.t === "eraser" ? st.s : st.s * (0.55 + 0.9 * p[i + 2]);
+        ctx.moveTo(prevX, prevY);
+        ctx.quadraticCurveTo(p[i - 3], p[i - 2], (p[i - 3] + p[i]) / 2, (p[i - 2] + p[i + 1]) / 2);
+        ctx.stroke();
+    }
+}
+
+// ---------- scribble to erase ----------
+/**
+ * A quick back-and-forth scribble over ink erases the pen strokes it covers (like GoodNotes).
+ * Returns the indices of the strokes to erase, or null if this isn't a scribble-erase.
+ */
+function scribbleTargets(sc: Stroke, strokes: Stroke[], durationMs: number, zoom: number): number[] | null {
+    const p = sc.p;
+    if (p.length < 30) return null;
+    // resample the path every ~4 page units and measure it
+    const pts: [number, number][] = [[p[0], p[1]]];
+    let length = 0;
+    let minX = p[0], maxX = p[0], minY = p[1], maxY = p[1];
+    for (let i = 3; i < p.length; i += 3) {
+        const [lx, ly] = pts[pts.length - 1];
+        const d = Math.hypot(p[i] - lx, p[i + 1] - ly);
+        minX = Math.min(minX, p[i]); maxX = Math.max(maxX, p[i]);
+        minY = Math.min(minY, p[i + 1]); maxY = Math.max(maxY, p[i + 1]);
+        if (d >= 4) {
+            length += d;
+            pts.push([p[i], p[i + 1]]);
+        }
+    }
+    const diag = Math.hypot(maxX - minX, maxY - minY);
+    const screenSpeed = (length * zoom) / Math.max(durationMs, 1); // px per ms
+    if (length < 2.5 * diag || screenSpeed < 0.45) return null;
+    // count sharp direction reversals
+    let reversals = 0;
+    for (let i = 2, cool = 0; i + 2 < pts.length; i++) {
+        if (cool > 0) { cool--; continue; }
+        const ax = pts[i][0] - pts[i - 2][0], ay = pts[i][1] - pts[i - 2][1];
+        const bx = pts[i + 2][0] - pts[i][0], by = pts[i + 2][1] - pts[i][1];
+        const cos = (ax * bx + ay * by) / (Math.hypot(ax, ay) * Math.hypot(bx, by) || 1);
+        if (cos < -0.6) { reversals++; cool = 2; }
+    }
+    if (reversals < 4) return null;
+    // pen strokes the scribble touches and that lie mostly inside its area
+    const reach = sc.s + 6;
+    const pad = 10;
+    const hits: number[] = [];
+    strokes.forEach((st, idx) => {
+        if (st.t !== "pen") return;
+        const q = st.p;
+        let inside = 0;
+        let touched = false;
+        for (let j = 0; j < q.length; j += 3) {
+            const x = q[j], y = q[j + 1];
+            if (x >= minX - pad && x <= maxX + pad && y >= minY - pad && y <= maxY + pad) {
+                inside++;
+                if (!touched) touched = pts.some(([sx, sy]) => Math.abs(sx - x) < reach && Math.abs(sy - y) < reach);
+            }
+        }
+        if (touched && inside * 2 >= q.length / 3) hits.push(idx); // at least half its points
+    });
+    return hits.length ? hits : null;
+}
+
 function drawStroke(ctx: CanvasRenderingContext2D, st: Stroke) {
     const p = st.p;
     if (p.length < 3) return;
@@ -66,26 +140,13 @@ function drawStroke(ctx: CanvasRenderingContext2D, st: Stroke) {
         ctx.fill();
         return;
     }
-    // Quadratic curves through segment midpoints, width varying with pressure.
-    let prevX = p[0];
-    let prevY = p[1];
-    for (let i = 3; i < p.length; i += 3) {
-        const x = p[i];
-        const y = p[i + 1];
-        const midX = (p[i - 3] + x) / 2;
-        const midY = (p[i - 2] + y) / 2;
-        ctx.beginPath();
-        ctx.lineWidth = width(p[i + 2]);
-        ctx.moveTo(prevX, prevY);
-        ctx.quadraticCurveTo(p[i - 3], p[i - 2], midX, midY);
-        ctx.stroke();
-        prevX = midX;
-        prevY = midY;
-    }
+    drawSegments(ctx, st, 3);
+    // tail: last midpoint to the last point
+    const n = p.length;
     ctx.beginPath();
-    ctx.lineWidth = width(p[p.length - 1]);
-    ctx.moveTo(prevX, prevY);
-    ctx.lineTo(p[p.length - 3], p[p.length - 2]);
+    ctx.lineWidth = width(p[n - 1]);
+    ctx.moveTo(n >= 9 ? (p[n - 6] + p[n - 3]) / 2 : p[0], n >= 9 ? (p[n - 5] + p[n - 2]) / 2 : p[1]);
+    ctx.lineTo(p[n - 3], p[n - 2]);
     ctx.stroke();
 }
 
@@ -137,7 +198,7 @@ function ToolButton({ active, onClick, label, children }: { active?: boolean; on
 }
 
 // ---------- component ----------
-export default function Notebook({ inkKey, children }: { inkKey: string; children: ReactNode }) {
+export default memo(function Notebook({ inkKey, children }: { inkKey: string; children: ReactNode }) {
     const viewportRef = useRef<HTMLDivElement>(null);
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const pageRef = useRef<HTMLDivElement>(null);
@@ -145,11 +206,20 @@ export default function Notebook({ inkKey, children }: { inkKey: string; childre
 
     const view = useRef({ s: 1, tx: 0, ty: 0 });
     const strokes = useRef<Stroke[]>([]);
-    const redoStack = useRef<Stroke[]>([]);
+    // undo history: adding a stroke, or erasing strokes by scribbling
+    type Action = { k: "add"; st: Stroke } | { k: "erase"; items: { i: number; st: Stroke }[] };
+    const undoStack = useRef<Action[]>([]);
+    const redoStack = useRef<Action[]>([]);
+    const penDownAt = useRef(0);
     const current = useRef<Stroke | null>(null);
     const drawingPointer = useRef<number | null>(null);
     const touches = useRef(new Map<number, { x: number; y: number }>());
     const gesture = useRef<{ dist: number; midX: number; midY: number; s: number; tx: number; ty: number } | null>(null);
+    // Palm rejection: view before the current touch gesture began, and when the pencil last lifted.
+    const viewBeforeTouch = useRef<{ s: number; tx: number; ty: number } | null>(null);
+    const penUpAt = useRef(-Infinity);
+    const penIsDown = useRef(false);
+    const eraserRing = useRef<HTMLDivElement>(null);
     const pageHeight = useRef(MIN_WRITING_SPACE);
     const contentHeight = useRef(0);
 
@@ -161,7 +231,7 @@ export default function Notebook({ inkKey, children }: { inkKey: string; childre
         }
     });
     const settingsRef = useRef(settings);
-    const [history, setHistory] = useState({ undo: 0, redo: 0 });
+    const [history, setHistory] = useState({ undo: 0, redo: 0, ink: 0 });
     const [zoomPct, setZoomPct] = useState(100);
     const fitScale = useRef(1);
 
@@ -170,7 +240,8 @@ export default function Notebook({ inkKey, children }: { inkKey: string; childre
         localStorage.setItem("m137:tools", JSON.stringify(settings));
     }, [settings]);
 
-    const syncHistory = () => setHistory({ undo: strokes.current.length, redo: redoStack.current.length });
+    const syncHistory = () =>
+        setHistory({ undo: undoStack.current.length + strokes.current.length, redo: redoStack.current.length, ink: strokes.current.length });
 
     // Recompute paper height from question height and lowest ink.
     const updatePageHeight = useCallback(() => {
@@ -184,7 +255,11 @@ export default function Notebook({ inkKey, children }: { inkKey: string; childre
         }
     }, []);
 
-    const redraw = useCallback(() => {
+    const frame = useRef(0);
+    const liveDrawn = useRef(0); // how many points of the live stroke are already on the canvas
+
+    const redrawNow = useCallback(() => {
+        frame.current = 0;
         const canvas = canvasRef.current;
         if (!canvas) return;
         const ctx = canvas.getContext("2d")!;
@@ -194,9 +269,32 @@ export default function Notebook({ inkKey, children }: { inkKey: string; childre
         ctx.clearRect(0, 0, canvas.width, canvas.height);
         ctx.setTransform(dpr * s, 0, 0, dpr * s, dpr * tx, dpr * ty);
         for (const st of strokes.current) drawStroke(ctx, st);
-        if (current.current) drawStroke(ctx, current.current);
+        if (current.current) {
+            drawStroke(ctx, current.current);
+            liveDrawn.current = current.current.p.length;
+        }
         ctx.globalCompositeOperation = "source-over";
     }, []);
+
+    // Full redraws (zoom, pan, undo) happen at most once per frame.
+    const redraw = useCallback(() => {
+        if (!frame.current) frame.current = requestAnimationFrame(redrawNow);
+    }, [redrawNow]);
+
+    // While writing, only the new piece of the live stroke is drawn.
+    const drawLive = () => {
+        const st = current.current;
+        const canvas = canvasRef.current;
+        if (!st || !canvas || frame.current) return; // a full redraw is coming anyway
+        const ctx = canvas.getContext("2d")!;
+        const dpr = window.devicePixelRatio || 1;
+        const { s, tx, ty } = view.current;
+        ctx.setTransform(dpr * s, 0, 0, dpr * s, dpr * tx, dpr * ty);
+        if (st.p.length === 3) drawStroke(ctx, st);
+        else drawSegments(ctx, st, Math.max(3, liveDrawn.current));
+        liveDrawn.current = st.p.length;
+        ctx.globalCompositeOperation = "source-over";
+    };
 
     // Keep the page within reach and apply the transform.
     const applyView = useCallback(() => {
@@ -233,6 +331,21 @@ export default function Notebook({ inkKey, children }: { inkKey: string; childre
         },
         [applyView],
     );
+
+    // Stop Safari from treating a palm or pencil press as text selection, the magnifier or a callout.
+    // (Pointer events still arrive; only the browser's own touch behaviour is cancelled.)
+    useEffect(() => {
+        const vp = viewportRef.current!;
+        const stop = (e: TouchEvent) => e.preventDefault();
+        vp.addEventListener("touchstart", stop, { passive: false });
+        vp.addEventListener("touchmove", stop, { passive: false });
+        return () => {
+            vp.removeEventListener("touchstart", stop);
+            vp.removeEventListener("touchmove", stop);
+            cancelAnimationFrame(frame.current);
+            frame.current = 0;
+        };
+    }, []);
 
     // Canvas size follows the viewport.
     useEffect(() => {
@@ -272,6 +385,7 @@ export default function Notebook({ inkKey, children }: { inkKey: string; childre
     // New question: load its ink and reset the view.
     useEffect(() => {
         strokes.current = loadInk(inkKey);
+        undoStack.current = [];
         redoStack.current = [];
         current.current = null;
         syncHistory();
@@ -320,16 +434,52 @@ export default function Notebook({ inkKey, children }: { inkKey: string; childre
         st.p.push(Math.round(x * 10) / 10, Math.round(y * 10) / 10, Math.round(pressure * 100) / 100);
     };
 
+    // White ring that follows the pencil/mouse while the eraser is selected.
+    const moveRing = (e: React.PointerEvent) => {
+        const ring = eraserRing.current;
+        if (!ring) return;
+        if (e.pointerType === "touch" || settingsRef.current.tool !== "eraser") {
+            ring.style.display = "none";
+            return;
+        }
+        const r = viewportRef.current!.getBoundingClientRect();
+        const d = ERASER_SIZES[settingsRef.current.eraser] * view.current.s;
+        ring.style.display = "block";
+        ring.style.width = ring.style.height = `${d}px`;
+        ring.style.transform = `translate(${e.clientX - r.left - d / 2}px, ${e.clientY - r.top - d / 2}px)`;
+    };
+    const hideRing = () => {
+        if (eraserRing.current) eraserRing.current.style.display = "none";
+    };
+
     const onPointerDown = (e: React.PointerEvent) => {
+        moveRing(e);
         const vp = viewportRef.current!;
         if (e.pointerType === "touch") {
+            // Ignore touches while the pencil is writing, just after it lifts, and big contacts (a palm).
+            const penBusy = penIsDown.current;
+            if (penBusy || e.timeStamp - penUpAt.current < 500 || Math.max(e.width, e.height) > 40) return;
             const r = vp.getBoundingClientRect();
+            if (touches.current.size === 0) viewBeforeTouch.current = { ...view.current };
             touches.current.set(e.pointerId, { x: e.clientX - r.left, y: e.clientY - r.top });
             vp.setPointerCapture(e.pointerId);
             startGesture();
             return;
         }
         if (e.button !== 0 || drawingPointer.current !== null) return;
+        penDownAt.current = e.timeStamp;
+        if (e.pointerType === "pen") {
+            penIsDown.current = true;
+            // A finger still down when the pencil lands is a resting palm: drop it and undo its pan.
+            if (touches.current.size) {
+                touches.current.clear();
+                gesture.current = null;
+                if (viewBeforeTouch.current) {
+                    Object.assign(view.current, viewBeforeTouch.current);
+                    applyView();
+                }
+            }
+        }
         vp.setPointerCapture(e.pointerId);
         drawingPointer.current = e.pointerId;
         const st = settingsRef.current;
@@ -337,8 +487,9 @@ export default function Notebook({ inkKey, children }: { inkKey: string; childre
             st.tool === "pen"
                 ? { t: "pen", c: st.color, s: PEN_SIZES[st.pen], p: [] }
                 : { t: "eraser", c: 0, s: ERASER_SIZES[st.eraser], p: [] };
+        liveDrawn.current = 0;
         addPoint(e);
-        redraw();
+        drawLive();
     };
 
     const startGesture = () => {
@@ -360,6 +511,7 @@ export default function Notebook({ inkKey, children }: { inkKey: string; childre
     };
 
     const onPointerMove = (e: React.PointerEvent) => {
+        moveRing(e);
         if (e.pointerType === "touch") {
             if (!touches.current.has(e.pointerId) || !gesture.current) return;
             const r = viewportRef.current!.getBoundingClientRect();
@@ -385,9 +537,10 @@ export default function Notebook({ inkKey, children }: { inkKey: string; childre
             return;
         }
         if (e.pointerId !== drawingPointer.current || !current.current) return;
-        const events = e.nativeEvent.getCoalescedEvents?.() ?? [e.nativeEvent];
+        const coalesced = e.nativeEvent.getCoalescedEvents?.();
+        const events = coalesced?.length ? coalesced : [e.nativeEvent];
         for (const ev of events) addPoint(ev);
-        redraw();
+        drawLive();
     };
 
     const onPointerUp = (e: React.PointerEvent) => {
@@ -397,12 +550,25 @@ export default function Notebook({ inkKey, children }: { inkKey: string; childre
             if (touches.current.size === 0) gesture.current = null;
             return;
         }
+        if (e.pointerType === "pen") hideRing(); // the pencil lifted (a hover-capable iPad shows it again on hover)
         if (e.pointerId !== drawingPointer.current) return;
         drawingPointer.current = null;
+        if (e.pointerType === "pen") {
+            penIsDown.current = false;
+            penUpAt.current = e.timeStamp;
+        }
         const st = current.current;
         current.current = null;
         if (st && st.p.length) {
-            strokes.current.push(st);
+            const targets = st.t === "pen" ? scribbleTargets(st, strokes.current, e.timeStamp - penDownAt.current, view.current.s) : null;
+            if (targets) {
+                const items = targets.map((i) => ({ i, st: strokes.current[i] }));
+                strokes.current = strokes.current.filter((_, i) => !targets.includes(i));
+                undoStack.current.push({ k: "erase", items });
+            } else {
+                strokes.current.push(st);
+                undoStack.current.push({ k: "add", st });
+            }
             redoStack.current = [];
             saveInk(inkKey, strokes.current);
             syncHistory();
@@ -412,23 +578,32 @@ export default function Notebook({ inkKey, children }: { inkKey: string; childre
     };
 
     const undo = () => {
-        const st = strokes.current.pop();
-        if (!st) return;
-        redoStack.current.push(st);
+        // strokes saved from an earlier visit have no history entry: undo them one by one
+        const a = undoStack.current.pop() ?? (strokes.current.length ? ({ k: "add", st: strokes.current[strokes.current.length - 1] } as Action) : null);
+        if (!a) return;
+        if (a.k === "add") strokes.current.pop();
+        else for (const { i, st } of a.items) strokes.current.splice(i, 0, st); // ascending order restores positions
+        redoStack.current.push(a);
         saveInk(inkKey, strokes.current);
         syncHistory();
         redraw();
     };
     const redo = () => {
-        const st = redoStack.current.pop();
-        if (!st) return;
-        strokes.current.push(st);
+        const a = redoStack.current.pop();
+        if (!a) return;
+        if (a.k === "add") strokes.current.push(a.st);
+        else {
+            const gone = new Set(a.items.map((x) => x.st));
+            strokes.current = strokes.current.filter((st) => !gone.has(st));
+        }
+        undoStack.current.push(a);
         saveInk(inkKey, strokes.current);
         syncHistory();
         redraw();
     };
     const clear = () => {
         if (!strokes.current.length) return;
+        undoStack.current = [];
         redoStack.current = [];
         strokes.current = [];
         saveInk(inkKey, []);
@@ -516,7 +691,7 @@ export default function Notebook({ inkKey, children }: { inkKey: string; childre
                     </span>
                 </ToolButton>
                 <ToolButton label="Clear page" onClick={clear}>
-                    <span className={history.undo ? "" : "opacity-30"}>
+                    <span className={history.ink ? "" : "opacity-30"}>
                         <TrashIcon />
                     </span>
                 </ToolButton>
@@ -531,6 +706,7 @@ export default function Notebook({ inkKey, children }: { inkKey: string; childre
                 onPointerMove={onPointerMove}
                 onPointerUp={onPointerUp}
                 onPointerCancel={onPointerUp}
+                onPointerLeave={hideRing}
                 onContextMenu={(e) => e.preventDefault()}
             >
                 <div
@@ -551,7 +727,12 @@ export default function Notebook({ inkKey, children }: { inkKey: string; childre
                     </div>
                 </div>
                 <canvas ref={canvasRef} className="absolute inset-0 w-full h-full pointer-events-none" />
+                <div
+                    ref={eraserRing}
+                    className="absolute left-0 top-0 rounded-full pointer-events-none"
+                    style={{ display: "none", border: "1.5px solid #fff", boxShadow: "0 0 0 1px rgba(0,0,0,.35), inset 0 0 0 1px rgba(0,0,0,.2)" }}
+                />
             </div>
         </div>
     );
-}
+});
