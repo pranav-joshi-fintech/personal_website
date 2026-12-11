@@ -1,0 +1,566 @@
+"use client";
+
+import "katex/dist/katex.min.css";
+import { useEffect, useMemo, useRef, useState } from "react";
+import Notebook from "./Notebook";
+import { Tex, TexMath } from "./Tex";
+import { FINALS } from "../_lib/finals";
+import { getMCQs } from "../_lib/mcq";
+import { TOPICS, type FinalQ, type MCQ, type Topic } from "../_lib/topics";
+import { downloadSave, mergeWith, overwriteWith, parseSave, type SaveFile } from "../_lib/savefile";
+import { loadRecent, loadResults, record, smartPick, topicMastery, type Kind, type Recent, type Results } from "../_lib/progress";
+
+type Order = "smart" | "random" | "topic" | "marks-asc" | "marks-desc";
+type Status = "all" | "new" | "missed";
+type Filters = { topic: Topic | "all"; marks: string; status: Status; order: Order };
+
+const ORDER_LABELS: Record<Order, string> = {
+    smart: "Smart (adapts to you)",
+    random: "Random",
+    topic: "By topic",
+    "marks-asc": "Marks: low → high",
+    "marks-desc": "Marks: high → low",
+};
+const MARK_BUCKETS: Record<Kind, { key: string; label: string; min: number; max: number }[]> = {
+    written: [
+        { key: "short", label: "2–4", min: 2, max: 4 },
+        { key: "mid", label: "5–6", min: 5, max: 6 },
+        { key: "long", label: "7+", min: 7, max: 99 },
+    ],
+    mcq: [
+        { key: "1", label: "1", min: 1, max: 1 },
+        { key: "2", label: "2", min: 2, max: 2 },
+        { key: "3", label: "3", min: 3, max: 3 },
+    ],
+};
+const DEFAULT_FILTERS: Filters = { topic: "all", marks: "all", status: "all", order: "smart" };
+const TOPIC_ORDER = Object.keys(TOPICS) as Topic[];
+const LETTERS = ["A", "B", "C", "D"];
+
+// Time source for the attempt timer (only called from handlers and effects).
+const clock = () => Date.now();
+const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+
+type Item = FinalQ | MCQ;
+const MCQS = getMCQs();
+const ITEMS: Record<Kind, Item[]> = { written: FINALS, mcq: MCQS };
+const ALL_ITEMS: Item[] = [...FINALS, ...MCQS];
+
+function poolFor(kind: Kind, f: Filters, results: Results): Item[] {
+    const bucket = MARK_BUCKETS[kind].find((b) => b.key === f.marks);
+    return ITEMS[kind].filter((q) => {
+        if (f.topic !== "all" && q.topic !== f.topic) return false;
+        if (bucket && (q.marks < bucket.min || q.marks > bucket.max)) return false;
+        const res = results[q.id];
+        if (f.status === "new" && res) return false;
+        if (f.status === "missed" && (!res || res.lastOk)) return false;
+        return true;
+    });
+}
+
+function sortPool(pool: Item[], order: Order): Item[] {
+    const p = [...pool];
+    if (order === "topic") p.sort((a, b) => TOPIC_ORDER.indexOf(a.topic) - TOPIC_ORDER.indexOf(b.topic) || a.marks - b.marks);
+    if (order === "marks-asc") p.sort((a, b) => a.marks - b.marks);
+    if (order === "marks-desc") p.sort((a, b) => b.marks - a.marks);
+    return p;
+}
+
+type Pick = { id: string | null; reason: string };
+
+function pickNext(kind: Kind, f: Filters, results: Results, recent: Recent, currentId: string | null, history: string[]): Pick {
+    const pool = sortPool(poolFor(kind, f, results), f.order);
+    if (!pool.length) return { id: null, reason: "" };
+    if (f.order === "smart") {
+        const pick = smartPick(pool, ALL_ITEMS, kind, results, recent, history);
+        return { id: pick?.item.id ?? null, reason: pick?.reason ?? "" };
+    }
+    if (f.order === "random") {
+        const others = pool.length > 1 ? pool.filter((q) => q.id !== currentId) : pool;
+        return { id: others[Math.floor(Math.random() * others.length)].id, reason: "" };
+    }
+    const idx = pool.findIndex((q) => q.id === currentId);
+    return { id: pool[(idx + 1) % pool.length].id, reason: "" };
+}
+
+function loadSaved() {
+    let filters: Record<Kind, Filters> = { written: DEFAULT_FILTERS, mcq: DEFAULT_FILTERS };
+    let kind: Kind = "written";
+    try {
+        const saved = JSON.parse(localStorage.getItem("m137:filters") || "null");
+        if (saved) filters = { written: { ...DEFAULT_FILTERS, ...saved.written }, mcq: { ...DEFAULT_FILTERS, ...saved.mcq } };
+        for (const k of ["written", "mcq"] as Kind[]) if (filters[k].topic !== "all" && !(filters[k].topic in TOPICS)) filters[k].topic = "all";
+        const k = localStorage.getItem("m137:kind");
+        if (k === "written" || k === "mcq") kind = k;
+    } catch {}
+    const results = loadResults();
+    const recent = loadRecent();
+    return { filters, kind, results, recent, first: pickNext(kind, filters[kind], results, recent, null, []) };
+}
+
+export default function Trainer() {
+    const [init] = useState(loadSaved);
+    const [kind, setKind] = useState<Kind>(init.kind);
+    const [filters, setFilters] = useState<Record<Kind, Filters>>(init.filters);
+    const [results, setResults] = useState<Results>(init.results);
+    const [recent, setRecent] = useState<Recent>(init.recent);
+    const [currentId, setCurrentId] = useState<Record<Kind, string | null>>(() => ({ written: null, mcq: null, [init.kind]: init.first.id }));
+    const [reason, setReason] = useState(init.first.reason);
+    const [filtersOpen, setFiltersOpen] = useState(false);
+    const [saveOpen, setSaveOpen] = useState(false);
+    const [pendingSave, setPendingSave] = useState<SaveFile | null>(null);
+    const [saveError, setSaveError] = useState("");
+    const fileInput = useRef<HTMLInputElement>(null);
+
+    // per-attempt state
+    const [revealed, setRevealed] = useState(false);
+    const [picked, setPicked] = useState<number | null>(null);
+    const [graded, setGraded] = useState<null | { ok: boolean; slow: boolean }>(null);
+    const [elapsed, setElapsed] = useState(0);
+    const startedAt = useRef(0);
+    const stoppedAt = useRef(0); // when the answer was revealed: the timer stops there
+    const history = useRef<string[]>(init.first.id ? [init.first.id] : []);
+
+    const items = ITEMS[kind];
+    const f = filters[kind];
+    const pool = useMemo(() => poolFor(kind, f, results), [kind, f, results]);
+    const current = useMemo(() => items.find((q) => q.id === currentId[kind]) ?? null, [items, currentId, kind]);
+
+    const resetAttempt = () => {
+        setRevealed(false);
+        setPicked(null);
+        setGraded(null);
+        setElapsed(0);
+        startedAt.current = clock();
+        stoppedAt.current = 0;
+    };
+
+    const reveal = () => {
+        if (revealed) return;
+        stoppedAt.current = clock();
+        setElapsed((stoppedAt.current - startedAt.current) / 1000);
+        setRevealed(true);
+    };
+
+    const show = (k: Kind, pick: Pick) => {
+        setCurrentId((c) => ({ ...c, [k]: pick.id }));
+        setReason(pick.reason);
+        if (pick.id) history.current = [...history.current.filter((h) => h !== pick.id), pick.id].slice(-8);
+        resetAttempt();
+    };
+
+    const next = () => show(kind, pickNext(kind, f, results, recent, currentId[kind], history.current));
+
+    const prev = () => {
+        if (f.order === "smart" || f.order === "random") {
+            const h = history.current;
+            if (h.length >= 2) {
+                history.current = h.slice(0, -1);
+                show(kind, { id: h[h.length - 2], reason: "" });
+            }
+            return;
+        }
+        const sorted = sortPool(pool, f.order);
+        const idx = sorted.findIndex((q) => q.id === currentId[kind]);
+        if (sorted.length) show(kind, { id: sorted[(idx - 1 + sorted.length) % sorted.length].id, reason: "" });
+    };
+
+    const changeKind = (k: Kind) => {
+        if (k === kind) return;
+        setKind(k);
+        if (!currentId[k]) show(k, pickNext(k, filters[k], results, recent, null, history.current));
+        else resetAttempt();
+    };
+
+    const setF = (patch: Partial<Filters>) => {
+        const nf = { ...f, ...patch };
+        setFilters((all) => ({ ...all, [kind]: nf }));
+        show(kind, pickNext(kind, nf, results, recent, currentId[kind], history.current));
+    };
+
+    useEffect(() => {
+        localStorage.setItem("m137:filters", JSON.stringify(filters));
+        localStorage.setItem("m137:kind", kind);
+    }, [filters, kind]);
+
+    // timer
+    const done = graded !== null || revealed;
+    useEffect(() => {
+        if (done || !current) return;
+        if (!startedAt.current) startedAt.current = Date.now();
+        const id = setInterval(() => setElapsed((Date.now() - startedAt.current) / 1000), 500);
+        return () => clearInterval(id);
+    }, [done, current]);
+
+    const grade = (ok: boolean) => {
+        if (!current || graded) return;
+        const seconds = ((stoppedAt.current || clock()) - startedAt.current) / 1000;
+        setElapsed(seconds);
+        const out = record(results, recent, current, kind, ok, seconds);
+        setResults(out.results);
+        setRecent(out.recent);
+        setGraded({ ok, slow: out.slow });
+    };
+
+    const choose = (i: number) => {
+        if (!current || kind !== "mcq" || picked !== null) return;
+        setPicked(i);
+        reveal();
+        grade(i === (current as MCQ).answer);
+    };
+
+    // keyboard: 1-4 / A-D choose, space shows answer, enter or → next, ← back
+    useEffect(() => {
+        const onKey = (e: KeyboardEvent) => {
+            if ((e.target as HTMLElement).closest("select, input, textarea")) return;
+            if (kind === "mcq" && /^[1-4]$/.test(e.key)) choose(Number(e.key) - 1);
+            else if (kind === "mcq" && /^[a-dA-D]$/.test(e.key)) choose(e.key.toLowerCase().charCodeAt(0) - 97);
+            else if (e.key === " " && kind === "written" && !revealed) {
+                e.preventDefault();
+                reveal();
+            } else if (e.key === "Enter" || e.key === "ArrowRight") next();
+            else if (e.key === "ArrowLeft") prev();
+        };
+        window.addEventListener("keydown", onKey);
+        return () => window.removeEventListener("keydown", onKey);
+    });
+
+    const activeFilterCount = (f.topic !== "all" ? 1 : 0) + (f.marks !== "all" ? 1 : 0) + (f.status !== "all" ? 1 : 0);
+
+    const doneCount = items.filter((q) => results[q.id]).length;
+    const mastery = useMemo(() => topicMastery(results, ALL_ITEMS), [results]);
+    const budget = (current?.marks ?? 0) * 60;
+    const over = elapsed > budget;
+
+    return (
+        <div className="h-dvh flex flex-col bg-[#f2f2f7] text-[#1c1c1e] overflow-hidden" style={{ fontFamily: "var(--font-dm-sans), system-ui, sans-serif" }}>
+            {/* top bar */}
+            <header className="relative z-20 flex items-center gap-2 sm:gap-3 h-14 px-3 sm:px-4 bg-white border-b border-[#e3e3e8] shrink-0">
+                <div className="leading-tight mr-1">
+                    <div className="font-semibold text-[15px]">MATH 137</div>
+                    <div className="text-[11px] text-[#8e8e93] -mt-0.5 hidden sm:block">Practice notebook</div>
+                </div>
+                <div className="flex bg-[#eeeef0] rounded-lg p-0.5 text-[13px]">
+                    {(["written", "mcq"] as Kind[]).map((k) => (
+                        <button
+                            key={k}
+                            type="button"
+                            onClick={() => changeKind(k)}
+                            className={`px-2.5 sm:px-3 h-8 rounded-md transition-colors ${kind === k ? "bg-white shadow-sm font-medium" : "text-[#636366]"}`}
+                        >
+                            {k === "written" ? "Written" : <><span className="sm:hidden">MCQ</span><span className="hidden sm:inline">Multiple choice</span></>}
+                        </button>
+                    ))}
+                </div>
+                <div className="flex-1" />
+                <div className="hidden md:block text-[12px] text-[#8e8e93] tabular-nums">
+                    {doneCount}/{items.length} attempted
+                </div>
+                <button
+                    type="button"
+                    onClick={() => {
+                        setSaveOpen((o) => !o);
+                        setFiltersOpen(false);
+                    }}
+                    title="Save or load progress"
+                    aria-label="Save or load progress"
+                    className={`h-8 w-8 grid place-items-center rounded-lg border ${saveOpen ? "bg-[#e8f0fe] border-[#c6dafc] text-[#1f5fd6]" : "border-[#e3e3e8] text-[#3a3a3c] hover:bg-black/5"}`}
+                >
+                    <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
+                    </svg>
+                </button>
+                <input
+                    ref={fileInput}
+                    type="file"
+                    accept=".txt,text/plain"
+                    className="hidden"
+                    onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        e.target.value = "";
+                        if (!file) return;
+                        try {
+                            setPendingSave(parseSave(await file.text()));
+                            setSaveError("");
+                        } catch (err) {
+                            setSaveError((err as Error).message);
+                        }
+                    }}
+                />
+                {saveOpen && (
+                    <div className="absolute right-2 sm:right-4 top-[52px] w-[min(300px,calc(100vw-16px))] bg-white rounded-xl border border-[#e3e3e8] shadow-xl p-2 text-[14px]">
+                        <button type="button" onClick={() => { downloadSave(); setSaveOpen(false); }} className="w-full text-left px-3 py-2.5 rounded-lg hover:bg-black/5">
+                            Download progress <span className="text-[#8e8e93]">(.txt)</span>
+                        </button>
+                        <button type="button" onClick={() => { setSaveOpen(false); fileInput.current?.click(); }} className="w-full text-left px-3 py-2.5 rounded-lg hover:bg-black/5">
+                            Load save file…
+                        </button>
+                        <div className="px-3 pt-1 pb-1.5 text-[12px] text-[#8e8e93]">Progress is stored in this browser. Use a save file to back it up or move it to another device.</div>
+                    </div>
+                )}
+                <button
+                    type="button"
+                    onClick={() => {
+                        setFiltersOpen((o) => !o);
+                        setSaveOpen(false);
+                    }}
+                    className={`h-8 px-3 rounded-lg text-[13px] border ${filtersOpen ? "bg-[#e8f0fe] border-[#c6dafc] text-[#1f5fd6]" : "border-[#e3e3e8] hover:bg-black/5"}`}
+                >
+                    {f.order === "smart" ? "Smart" : "Sort"} · Filters{activeFilterCount ? ` (${activeFilterCount})` : ""}
+                </button>
+
+                {filtersOpen && (
+                    <div className="absolute right-2 sm:right-4 top-[52px] w-[min(360px,calc(100vw-16px))] bg-white rounded-xl border border-[#e3e3e8] shadow-xl p-4 space-y-4 text-[13px]">
+                        <Field label="Order">
+                            <select value={f.order} onChange={(e) => setF({ order: e.target.value as Order })} className="w-full h-9 px-2 rounded-lg border border-[#e3e3e8] bg-white">
+                                {(Object.keys(ORDER_LABELS) as Order[]).map((o) => (
+                                    <option key={o} value={o}>{ORDER_LABELS[o]}</option>
+                                ))}
+                            </select>
+                        </Field>
+                        <Field label="Topic">
+                            <select value={f.topic} onChange={(e) => setF({ topic: e.target.value as Topic | "all" })} className="w-full h-9 px-2 rounded-lg border border-[#e3e3e8] bg-white">
+                                <option value="all">All topics</option>
+                                {TOPIC_ORDER.map((t) => (
+                                    <option key={t} value={t}>{TOPICS[t]}</option>
+                                ))}
+                            </select>
+                        </Field>
+                        <Field label="Marks (= minutes)">
+                            <Chips
+                                value={f.marks}
+                                onChange={(v) => setF({ marks: v })}
+                                options={[{ key: "all", label: "Any" }, ...MARK_BUCKETS[kind].map((b) => ({ key: b.key, label: b.label }))]}
+                            />
+                        </Field>
+                        <Field label="Show">
+                            <Chips
+                                value={f.status}
+                                onChange={(v) => setF({ status: v as Status })}
+                                options={[{ key: "all", label: "All" }, { key: "new", label: "New" }, { key: "missed", label: "Missed" }]}
+                            />
+                        </Field>
+                        <div className="flex items-center justify-between pt-1 text-[12px] text-[#8e8e93]">
+                            <span>{pool.length} questions match</span>
+                            <button type="button" className="text-[#1f5fd6]" onClick={() => setF({ topic: "all", marks: "all", status: "all" })}>Reset filters</button>
+                        </div>
+                    </div>
+                )}
+            </header>
+
+            <div className="flex-1 min-h-0 flex flex-col lg:flex-row" onPointerDownCapture={(e) => {
+                    // a tap outside an open menu just closes it (and doesn't draw)
+                    if (filtersOpen || saveOpen) {
+                        e.stopPropagation();
+                        setFiltersOpen(false);
+                        setSaveOpen(false);
+                    }
+                }}
+            >
+                {/* notebook */}
+                <div className="flex-1 min-h-0">
+                    {current ? (
+                        <Notebook inkKey={current.id}>
+                            <div className="flex items-baseline justify-between gap-4 mb-5">
+                                <div className="text-[13px] text-[#8e8e93]">
+                                    {current.id} · {TOPICS[current.topic]}
+                                </div>
+                                <div className="text-[15px] font-semibold text-[#1c1c1e] whitespace-nowrap">[{current.marks} mark{current.marks === 1 ? "" : "s"}]</div>
+                            </div>
+                            <Tex src={current.prompt} className="text-[20px] leading-[1.7]" />
+                            {kind === "mcq" && (
+                                <div className="mt-6 grid gap-3">
+                                    {(current as MCQ).choices.map((c, i) => (
+                                        <div key={i} className="flex items-baseline gap-3 text-[19px]">
+                                            <span className="text-[#8e8e93] font-medium w-6">({LETTERS[i]})</span>
+                                            <TexMath tex={c} />
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+                        </Notebook>
+                    ) : (
+                        <div className="h-full grid place-items-center text-center px-6">
+                            <div>
+                                <div className="font-medium">No questions match these filters.</div>
+                                <button type="button" className="mt-2 text-[#1f5fd6] text-sm" onClick={() => setF({ topic: "all", marks: "all", status: "all" })}>
+                                    Reset filters
+                                </button>
+                            </div>
+                        </div>
+                    )}
+                </div>
+
+                {/* answer panel */}
+                {current && (
+                    <aside className="shrink-0 max-h-[42%] lg:max-h-none lg:w-[360px] overflow-y-auto bg-white border-t lg:border-t-0 lg:border-l border-[#e3e3e8]">
+                        <div className="p-4 space-y-4">
+                            <div className="flex items-center gap-2">
+                                <div className={`tabular-nums text-[22px] font-semibold ${graded ? "text-[#1c1c1e]" : over ? "text-[#d63a2f]" : "text-[#1c1c1e]"}`}>
+                                    {fmt(elapsed)}
+                                </div>
+                                <div className="text-[13px] text-[#8e8e93]">/ {fmt(budget)} target</div>
+                                <div className="flex-1" />
+                                <button type="button" onClick={prev} className="h-8 px-2.5 rounded-lg text-[13px] text-[#636366] hover:bg-black/5" title="Previous (←)">←</button>
+                                <button type="button" onClick={next} className="h-8 px-3 rounded-lg text-[13px] text-[#636366] border border-[#e3e3e8] hover:bg-black/5" title="Skip / next (→)">
+                                    {graded ? "Next →" : "Skip"}
+                                </button>
+                            </div>
+                            <div className="h-1 rounded-full bg-[#eeeef0] overflow-hidden -mt-2">
+                                <div className={`h-full ${over ? "bg-[#d63a2f]" : "bg-[#1f5fd6]"}`} style={{ width: `${Math.min(100, (elapsed / Math.max(budget, 1)) * 100)}%` }} />
+                            </div>
+                            {f.order === "smart" && reason && <div className="text-[12px] text-[#8e8e93] -mt-1">Smart pick: {reason}</div>}
+
+                            {kind === "mcq" ? (
+                                <div className="grid gap-2">
+                                    {(current as MCQ).choices.map((c, i) => {
+                                        const ans = (current as MCQ).answer;
+                                        const state = picked === null ? "idle" : i === ans ? "right" : i === picked ? "wrong" : "dim";
+                                        return (
+                                            <button
+                                                key={i}
+                                                type="button"
+                                                onClick={() => choose(i)}
+                                                disabled={picked !== null}
+                                                className={`flex items-center gap-3 text-left px-3 py-2.5 rounded-xl border text-[15px] transition-colors ${
+                                                    state === "right"
+                                                        ? "border-[#34c759] bg-[#eafaf0]"
+                                                        : state === "wrong"
+                                                          ? "border-[#ff3b30] bg-[#fdecec]"
+                                                          : state === "dim"
+                                                            ? "border-[#e3e3e8] opacity-50"
+                                                            : "border-[#e3e3e8] hover:border-[#1f5fd6] hover:bg-[#f5f8ff]"
+                                                }`}
+                                            >
+                                                <span className="w-6 h-6 shrink-0 grid place-items-center rounded-full bg-[#eeeef0] text-[12px] font-semibold">{LETTERS[i]}</span>
+                                                <TexMath tex={c} />
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                            ) : !revealed ? (
+                                <button type="button" onClick={reveal} className="w-full h-11 rounded-xl bg-[#1f5fd6] text-white font-medium text-[15px] hover:bg-[#1a52bb]">
+                                    Show answer
+                                </button>
+                            ) : null}
+
+                            {revealed && (
+                                <div className="space-y-3">
+                                    {graded && (
+                                        <div className={`text-[14px] font-medium ${graded.ok ? (graded.slow ? "text-[#b25e00]" : "text-[#1e8e3e]") : "text-[#d63a2f]"}`}>
+                                            {graded.ok ? (graded.slow ? `Correct, but over the ${current.marks}-minute target.` : "Correct, within time.") : "Not this time. It'll come back."}
+                                        </div>
+                                    )}
+                                    {kind === "written" && (
+                                        <div className="rounded-xl bg-[#f5f8ff] border border-[#dbe6fb] p-3">
+                                            <div className="text-[11px] uppercase tracking-wide text-[#1f5fd6] font-semibold mb-1">Answer</div>
+                                            <Tex src={(current as FinalQ).answer} className="text-[15px] leading-relaxed" />
+                                        </div>
+                                    )}
+                                    <div>
+                                        <div className="text-[11px] uppercase tracking-wide text-[#8e8e93] font-semibold mb-1">{kind === "written" ? "Full solution" : "Explanation"}</div>
+                                        <Tex src={kind === "written" ? (current as FinalQ).solution : (current as MCQ).explanation} className="text-[15px] leading-relaxed [&_.katex-display]:my-2 [&_.katex-display]:overflow-x-auto [&_.katex-display]:overflow-y-hidden" />
+                                    </div>
+                                    {kind === "written" && !graded && (
+                                        <div className="grid grid-cols-2 gap-2 pt-1">
+                                            <button type="button" onClick={() => grade(true)} className="h-11 rounded-xl bg-[#eafaf0] border border-[#34c759] text-[#1e8e3e] font-medium">Got it</button>
+                                            <button type="button" onClick={() => grade(false)} className="h-11 rounded-xl bg-[#fdecec] border border-[#ff3b30] text-[#d63a2f] font-medium">Missed it</button>
+                                        </div>
+                                    )}
+                                    {graded && (
+                                        <button type="button" onClick={next} className="w-full h-11 rounded-xl bg-[#1f5fd6] text-white font-medium text-[15px] hover:bg-[#1a52bb]">
+                                            Next question →
+                                        </button>
+                                    )}
+                                </div>
+                            )}
+
+                            <details className="pt-2 border-t border-[#f0f0f3]">
+                                <summary className="cursor-pointer text-[12px] text-[#8e8e93] py-1">Your topics</summary>
+                                <div className="space-y-1.5 pt-2">
+                                    {TOPIC_ORDER.map((t) => (
+                                        <button key={t} type="button" onClick={() => setF({ topic: t })} className="w-full text-left group">
+                                            <div className="flex justify-between text-[12px]">
+                                                <span className="group-hover:text-[#1f5fd6]">{TOPICS[t]}</span>
+                                                <span className="text-[#8e8e93] tabular-nums">{mastery[t].attempts ? `${Math.round(mastery[t].score * 100)}%` : "–"}</span>
+                                            </div>
+                                            <div className="h-1 rounded-full bg-[#eeeef0] overflow-hidden mt-0.5">
+                                                <div className="h-full bg-[#1f5fd6]" style={{ width: `${mastery[t].attempts ? mastery[t].score * 100 : 0}%` }} />
+                                            </div>
+                                        </button>
+                                    ))}
+                                </div>
+                            </details>
+                        </div>
+                    </aside>
+                )}
+            </div>
+
+            {(pendingSave || saveError) && (
+                <div className="fixed inset-0 z-50 grid place-items-center bg-black/30 p-4" onClick={() => { setPendingSave(null); setSaveError(""); }}>
+                    <div className="w-full max-w-sm bg-white rounded-2xl shadow-2xl p-5 text-[14px]" onClick={(e) => e.stopPropagation()}>
+                        {saveError ? (
+                            <>
+                                <div className="font-semibold text-[16px] mb-1">Couldn&apos;t load that file</div>
+                                <div className="text-[#636366] mb-4">{saveError}</div>
+                                <button type="button" onClick={() => setSaveError("")} className="w-full h-10 rounded-xl border border-[#e3e3e8] hover:bg-black/5">OK</button>
+                            </>
+                        ) : pendingSave && (
+                            <>
+                                <div className="font-semibold text-[16px] mb-1">Load save file</div>
+                                <div className="text-[#636366] mb-4">
+                                    {pendingSave.attempted} question{pendingSave.attempted === 1 ? "" : "s"} attempted
+                                    {pendingSave.savedAt && <> · saved {new Date(pendingSave.savedAt).toLocaleString()}</>}
+                                </div>
+                                <div className="grid gap-2">
+                                    <button
+                                        type="button"
+                                        onClick={() => { mergeWith(pendingSave); window.location.reload(); }}
+                                        className="h-11 rounded-xl bg-[#1f5fd6] text-white font-medium hover:bg-[#1a52bb]"
+                                    >
+                                        Merge with my progress
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => { overwriteWith(pendingSave); window.location.reload(); }}
+                                        className="h-11 rounded-xl border border-[#ff3b30] text-[#d63a2f] font-medium hover:bg-[#fdecec]"
+                                    >
+                                        Overwrite my progress
+                                    </button>
+                                    <button type="button" onClick={() => setPendingSave(null)} className="h-10 rounded-xl text-[#636366] hover:bg-black/5">Cancel</button>
+                                </div>
+                                <div className="text-[12px] text-[#8e8e93] mt-3">Merge keeps the more complete record for each question. Overwrite replaces everything here, including your notes.</div>
+                            </>
+                        )}
+                    </div>
+                </div>
+            )}
+        </div>
+    );
+}
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+    return (
+        <label className="block">
+            <div className="text-[11px] uppercase tracking-wide text-[#8e8e93] font-semibold mb-1.5">{label}</div>
+            {children}
+        </label>
+    );
+}
+
+function Chips({ value, onChange, options }: { value: string; onChange: (v: string) => void; options: { key: string; label: string }[] }) {
+    return (
+        <div className="flex flex-wrap gap-1.5">
+            {options.map((o) => (
+                <button
+                    key={o.key}
+                    type="button"
+                    onClick={() => onChange(o.key)}
+                    className={`h-8 px-3 rounded-lg border ${value === o.key ? "bg-[#1f5fd6] border-[#1f5fd6] text-white" : "border-[#e3e3e8] hover:bg-black/5"}`}
+                >
+                    {o.label}
+                </button>
+            ))}
+        </div>
+    );
+}
