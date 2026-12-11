@@ -7,12 +7,15 @@ import { Tex, TexMath } from "./Tex";
 import { FINALS } from "../_lib/finals";
 import { getMCQs } from "../_lib/mcq";
 import { TOPICS, type FinalQ, type MCQ, type Topic } from "../_lib/topics";
+import { CHAPTERS, SKILLS, chaptersOf, skillChapter } from "../_lib/skills";
 import { downloadSave, mergeWith, overwriteWith, parseSave, type SaveFile } from "../_lib/savefile";
 import { loadRecent, loadResults, record, smartPick, topicMastery, type Kind, type Recent, type Results } from "../_lib/progress";
 
 type Order = "smart" | "random" | "topic" | "marks-asc" | "marks-desc";
 type Status = "all" | "new" | "missed";
-type Filters = { topic: Topic | "all"; marks: string; status: Status; order: Order };
+type QSet = "all" | "hard";
+// chapter: "all" | "1".."4"; skill: "all" | self-check item number (see _lib/skills.ts)
+type Filters = { topic: Topic | "all"; marks: string; status: Status; order: Order; set: QSet; chapter: string; skill: string };
 
 const ORDER_LABELS: Record<Order, string> = {
     smart: "Smart (adapts to you)",
@@ -33,7 +36,8 @@ const MARK_BUCKETS: Record<Kind, { key: string; label: string; min: number; max:
         { key: "3", label: "3", min: 3, max: 3 },
     ],
 };
-const DEFAULT_FILTERS: Filters = { topic: "all", marks: "all", status: "all", order: "smart" };
+const DEFAULT_FILTERS: Filters = { topic: "all", marks: "all", status: "all", order: "smart", set: "all", chapter: "all", skill: "all" };
+const CLEARED = { topic: "all", marks: "all", status: "all", set: "all", chapter: "all", skill: "all" } as const;
 const TOPIC_ORDER = Object.keys(TOPICS) as Topic[];
 const LETTERS = ["A", "B", "C", "D"];
 
@@ -48,11 +52,17 @@ type Item = FinalQ | MCQ;
 const MCQS = getMCQs();
 const ITEMS: Record<Kind, Item[]> = { written: FINALS, mcq: MCQS };
 const ALL_ITEMS: Item[] = [...FINALS, ...MCQS];
+const SKILL_COUNTS: Record<number, number> = {};
+for (const q of FINALS) for (const n of q.skills ?? []) SKILL_COUNTS[n] = (SKILL_COUNTS[n] ?? 0) + 1;
 
 function poolFor(kind: Kind, f: Filters, results: Results): Item[] {
     const bucket = MARK_BUCKETS[kind].find((b) => b.key === f.marks);
     return ITEMS[kind].filter((q) => {
         if (f.topic !== "all" && q.topic !== f.topic) return false;
+        if (f.chapter !== "all" && !chaptersOf(q).includes(f.chapter)) return false;
+        const skills = "skills" in q ? q.skills : undefined;
+        if (kind === "written" && f.set === "hard" && !skills) return false;
+        if (kind === "written" && f.skill !== "all" && !skills?.includes(Number(f.skill))) return false;
         if (bucket && (q.marks < bucket.min || q.marks > bucket.max)) return false;
         const res = results[q.id];
         if (f.status === "new" && res) return false;
@@ -92,7 +102,11 @@ function loadSaved() {
     try {
         const saved = JSON.parse(localStorage.getItem("m137:filters") || "null");
         if (saved) filters = { written: { ...DEFAULT_FILTERS, ...saved.written }, mcq: { ...DEFAULT_FILTERS, ...saved.mcq } };
-        for (const k of ["written", "mcq"] as Kind[]) if (filters[k].topic !== "all" && !(filters[k].topic in TOPICS)) filters[k].topic = "all";
+        for (const k of ["written", "mcq"] as Kind[]) {
+            if (filters[k].topic !== "all" && !(filters[k].topic in TOPICS)) filters[k].topic = "all";
+            if (filters[k].chapter !== "all" && !(filters[k].chapter in CHAPTERS)) filters[k].chapter = "all";
+            if (filters[k].skill !== "all" && !(filters[k].skill in SKILLS)) filters[k].skill = "all";
+        }
         const k = localStorage.getItem("m137:kind");
         if (k === "written" || k === "mcq") kind = k;
     } catch {}
@@ -250,7 +264,7 @@ export default function Trainer() {
         return () => window.removeEventListener("keydown", onKey);
     });
 
-    const activeFilterCount = (f.topic !== "all" ? 1 : 0) + (f.marks !== "all" ? 1 : 0) + (f.status !== "all" ? 1 : 0);
+    const activeFilterCount = (["topic", "marks", "status", "set", "chapter", "skill"] as const).filter((k) => f[k] !== "all").length;
 
     const doneCount = items.filter((q) => results[q.id]).length;
     const mastery = useMemo(() => topicMastery(results, ALL_ITEMS), [results]);
@@ -359,6 +373,39 @@ export default function Trainer() {
                                 ))}
                             </select>
                         </Field>
+                        {kind === "written" && (
+                            <Field label="Question set">
+                                <Chips
+                                    value={f.set}
+                                    onChange={(v) => setF({ set: v as QSet })}
+                                    options={[{ key: "all", label: "All" }, { key: "hard", label: "Hard exam set" }]}
+                                />
+                            </Field>
+                        )}
+                        <Field label="Chapter">
+                            <select value={f.chapter} onChange={(e) => setF({ chapter: e.target.value })} className="w-full h-9 px-2 rounded-lg border border-[#e3e3e8] bg-white">
+                                <option value="all">All chapters</option>
+                                {Object.entries(CHAPTERS).map(([k, v]) => (
+                                    <option key={k} value={k}>{v}</option>
+                                ))}
+                            </select>
+                        </Field>
+                        {kind === "written" && (
+                            <Field label="Theorem / method (hard set)">
+                                <select value={f.skill} onChange={(e) => setF({ skill: e.target.value })} className="w-full h-9 px-2 rounded-lg border border-[#e3e3e8] bg-white">
+                                    <option value="all">Any</option>
+                                    {Object.entries(CHAPTERS).map(([ch, label]) => (
+                                        <optgroup key={ch} label={label}>
+                                            {Object.entries(SKILLS)
+                                                .filter(([n]) => skillChapter(Number(n)) === ch)
+                                                .map(([n, name]) => (
+                                                    <option key={n} value={n}>{n}. {name} ({SKILL_COUNTS[Number(n)] ?? 0})</option>
+                                                ))}
+                                        </optgroup>
+                                    ))}
+                                </select>
+                            </Field>
+                        )}
                         <Field label="Topic">
                             <select value={f.topic} onChange={(e) => setF({ topic: e.target.value as Topic | "all" })} className="w-full h-9 px-2 rounded-lg border border-[#e3e3e8] bg-white">
                                 <option value="all">All topics</option>
@@ -398,7 +445,7 @@ export default function Trainer() {
                         </div>
                         <div className="flex items-center justify-between pt-1 text-[12px] text-[#8e8e93]">
                             <span>{pool.length} questions match</span>
-                            <button type="button" className="text-[#1f5fd6]" onClick={() => setF({ topic: "all", marks: "all", status: "all" })}>Reset filters</button>
+                            <button type="button" className="text-[#1f5fd6]" onClick={() => setF(CLEARED)}>Reset filters</button>
                         </div>
                     <details className="pt-3 border-t border-[#f0f0f3]">
                         <summary className="cursor-pointer text-[12px] text-[#8e8e93] py-1">Your topics</summary>
@@ -500,6 +547,12 @@ export default function Trainer() {
                                     {graded.ok ? (graded.slow ? `Correct, but over the ${current.marks}-minute target.` : (timerOn ? "Correct, within time." : "Correct.")) : "Not this time. It'll come back."}
                                 </div>
                             )}
+                            {kind === "written" && (current as FinalQ).skills && (
+                                <div className="text-[12px] text-[#636366]">
+                                    <span className="uppercase tracking-wide text-[11px] text-[#8e8e93] font-semibold mr-1">Uses</span>
+                                    {(current as FinalQ).skills!.map((n) => SKILLS[n]).join(" · ")}
+                                </div>
+                            )}
                             {kind === "written" && (
                                 <div className="rounded-xl bg-[#f5f8ff] border border-[#dbe6fb] p-3">
                                     <div className="text-[11px] uppercase tracking-wide text-[#1f5fd6] font-semibold mb-1">Answer</div>
@@ -545,7 +598,7 @@ export default function Trainer() {
                         <Notebook inkKey={current.id}>
                             <div className="flex items-baseline justify-between gap-4 mb-5">
                                 <div className="text-[13px] text-[#8e8e93]">
-                                    {current.id} · {TOPICS[current.topic]}
+                                    {current.id}{revealed ? ` · ${TOPICS[current.topic]}` : ""}
                                 </div>
                                 <div className="text-[15px] font-semibold text-[#1c1c1e] whitespace-nowrap">[{current.marks} mark{current.marks === 1 ? "" : "s"}]</div>
                             </div>
@@ -565,7 +618,7 @@ export default function Trainer() {
                         <div className="h-full grid place-items-center text-center px-6">
                             <div>
                                 <div className="font-medium">No questions match these filters.</div>
-                                <button type="button" className="mt-2 text-[#1f5fd6] text-sm" onClick={() => setF({ topic: "all", marks: "all", status: "all" })}>
+                                <button type="button" className="mt-2 text-[#1f5fd6] text-sm" onClick={() => setF(CLEARED)}>
                                     Reset filters
                                 </button>
                             </div>

@@ -29,4 +29,5 @@ export type FinalQ = {
     prompt: string;
     answer: string; // short final answer
     solution: string; // full worked solution
+    skills?: number[]; // self-check items used (hard exam set only), see skills.ts
 };
