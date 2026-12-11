@@ -59,4 +59,5 @@ Paste something like this, filling in the brackets:
 Add one line per page: `slug` — what it is — who it's for.
 
 - `math137trainer` — MATH 137 practice with an Apple Pencil notebook: 182 written questions (`_lib/finals/`, hand-written, marks = minutes) and 1000 generated multiple-choice questions (`_lib/mcq.ts`); progress and ink live in localStorage. No Taylor series (not on the test) — for Pranav
+- `studytools` — hub linking to the study tools (`math137trainer`), plus an email signup box that is front-end only: it stores and sends nothing — anyone with the link
 - `projects` — projects that didn't make the main page (data is the `projects` array in its `page.tsx`, images in `public/sub/projects/`) — anyone curious
