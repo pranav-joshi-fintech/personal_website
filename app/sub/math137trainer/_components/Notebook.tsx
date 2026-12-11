@@ -457,8 +457,9 @@ export default memo(function Notebook({ inkKey, children }: { inkKey: string; ch
         const vp = viewportRef.current!;
         if (e.pointerType === "touch") {
             // Ignore touches while the pencil is writing, just after it lifts, and big contacts (a palm).
-            const penBusy = penIsDown.current;
-            if (penBusy || e.timeStamp - penUpAt.current < 500 || Math.max(e.width, e.height) > 40) return;
+            // Big contacts only count as a palm right around writing; otherwise any finger can pan and pinch.
+            const sincePen = e.timeStamp - penUpAt.current;
+            if (penIsDown.current || sincePen < 500 || (sincePen < 1500 && Math.max(e.width, e.height) > 60)) return;
             const r = vp.getBoundingClientRect();
             if (touches.current.size === 0) viewBeforeTouch.current = { ...view.current };
             touches.current.set(e.pointerId, { x: e.clientX - r.left, y: e.clientY - r.top });

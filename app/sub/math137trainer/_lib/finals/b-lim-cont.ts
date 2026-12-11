@@ -27,8 +27,10 @@ Let $\delta = \min(4, 2\varepsilon)$ (the $4$ keeps $x \ge 0$). If $0 < |x - 4| 
     ["lim", 5, t`Find $\displaystyle\lim_{x\to 0}\frac{1 - \cos x}{x\sin x}$.`, t`$\frac{1}{2}$`,
         t`$\frac{1 - \cos x}{x\sin x} = \frac{1 - \cos x}{x^2}\cdot\frac{x}{\sin x}$.
 $\frac{1 - \cos x}{x^2} = \frac{\sin^2 x}{x^2(1 + \cos x)} \to \frac{1}{2}$ and $\frac{x}{\sin x} \to 1$, so the limit is $\frac{1}{2}$.`],
-    ["lim", 4, t`Find $\displaystyle\lim_{x\to 1}\frac{x^3 - 1}{x^2 - 1}$.`, t`$\frac{3}{2}$`,
-        t`$\frac{(x - 1)(x^2 + x + 1)}{(x - 1)(x + 1)} = \frac{x^2 + x + 1}{x + 1} \to \frac{3}{2}$.`],
+    ["lim", 5, t`Prove that $\displaystyle\lim_{x\to 0}\cos\left(\frac{1}{x}\right)$ does not exist.`, t`Two sequences $x_n \to 0$ give different limits of $\cos(1/x_n)$.`,
+        t`Let $x_n = \frac{1}{2n\pi}$ and $y_n = \frac{1}{(2n + 1)\pi}$. Both tend to $0$ and are never $0$.
+$\cos(1/x_n) = \cos(2n\pi) = 1$, but $\cos(1/y_n) = \cos((2n + 1)\pi) = -1$.
+By the sequential characterization of limits, if the limit were $L$ then both sequences of values would tend to $L$. So the limit does not exist. $\blacksquare$`],
     ["lim", 5, t`Find $\displaystyle\lim_{x\to 2^+}\frac{x^2 - 4}{|x - 2|}$ and $\displaystyle\lim_{x\to 2^-}\frac{x^2 - 4}{|x - 2|}$. Does the two-sided limit exist?`, t`$4$ and $-4$; the two-sided limit does not exist.`,
         t`For $x > 2$: $|x - 2| = x - 2$, so the expression is $x + 2 \to 4$.
 For $x < 2$: $|x - 2| = -(x - 2)$, so it is $-(x + 2) \to -4$.
@@ -39,8 +41,9 @@ The one-sided limits differ, so the two-sided limit does not exist.`],
         t`Conjugate: $\frac{(x^2 + 5x) - x^2}{\sqrt{x^2 + 5x} - x} = \frac{5x}{\sqrt{x^2 + 5x} - x}$.
 For $x < 0$, $\sqrt{x^2 + 5x} = |x|\sqrt{1 + 5/x} = -x\sqrt{1 + 5/x}$. Divide top and bottom by $x$:
 $$\frac{5}{-\sqrt{1 + 5/x} - 1} \to \frac{5}{-2} = -\frac{5}{2}.$$`],
-    ["lim", 3, t`Find $\displaystyle\lim_{x\to\infty}\frac{3x^3 - x}{2x^3 + 7x^2}$.`, t`$\frac{3}{2}$`,
-        t`Divide by $x^3$: $\frac{3 - 1/x^2}{2 + 7/x} \to \frac{3}{2}$.`],
+    ["lim", 4, t`Find $\displaystyle\lim_{x\to 0}\frac{\ln(1 + 3x)}{\sin(2x)}$.`, t`$\frac{3}{2}$`,
+        t`$\frac{\ln(1 + 3x)}{\sin(2x)} = \frac{\ln(1 + 3x)}{3x}\cdot\frac{2x}{\sin(2x)}\cdot\frac{3}{2}$.
+By the fundamental log limit and the fundamental trig limit the first two factors tend to $1$, so the limit is $\frac{3}{2}$.`],
     ["lim", 3, t`Find $\displaystyle\lim_{x\to\infty}\frac{e^{2x} + x}{e^{2x} - 1}$.`, t`$1$`,
         t`Divide by $e^{2x}$: $\frac{1 + x e^{-2x}}{1 - e^{-2x}}$. Since $xe^{-2x} \to 0$ and $e^{-2x} \to 0$, the limit is $1$.`],
     ["lim", 6, t`Prove that $\displaystyle\lim_{x\to 0}\sin\left(\frac{1}{x}\right)$ does not exist.`, t`Two sequences tending to $0$ give different limits.`,
@@ -108,8 +111,10 @@ At $x = -2$: the numerator tends to $-1 \ne 0$ and the denominator to $0$, so $f
 So $f = -1$ except at integers, where $f = 0$. At each integer the limit is $-1 \ne f(n)$: removable discontinuities. Elsewhere $f$ is locally constant, hence continuous.`],
     ["cont", 5, t`Use the $\varepsilon$–$\delta$ definition to prove $f(x) = 2x + 3$ is continuous at every $a \in \mathbb{R}$.`, t`$\delta = \frac{\varepsilon}{2}$`,
         t`Let $\varepsilon > 0$ and set $\delta = \frac{\varepsilon}{2}$. If $|x - a| < \delta$, then $|f(x) - f(a)| = 2|x - a| < \varepsilon$. $\blacksquare$`],
-    ["cont", 3, t`Let $f(x) = \frac{\sin x}{x}$ for $x \ne 0$. What value of $f(0)$ makes $f$ continuous at $0$?`, t`$f(0) = 1$`,
-        t`$\lim_{x\to 0}\frac{\sin x}{x} = 1$, so defining $f(0) = 1$ makes $f$ continuous at $0$.`],
+    ["cont", 5, t`Apply three steps of the bisection method to $x^3 - x - 1 = 0$ on $[1, 2]$. How many steps guarantee that the midpoint of the final interval is within $10^{-3}$ of the root?`, t`The root is in $[1.25, 1.375]$ (estimate $1.3125$); $9$ steps.`,
+        t`$f(1) = -1 < 0 < f(2) = 5$.
+$f(1.5) = 0.875 > 0$: keep $[1, 1.5]$. $f(1.25) \approx -0.297 < 0$: keep $[1.25, 1.5]$. $f(1.375) \approx 0.225 > 0$: keep $[1.25, 1.375]$.
+After $n$ steps the interval has length $2^{-n}$, so its midpoint is within $2^{-(n+1)}$ of the root. $2^{-(n+1)} < 10^{-3} \iff 2^{n+1} > 1000 \iff n + 1 \ge 10$, so $9$ steps.`],
     ["cont", 6, t`Show that $p(x) = x^4 + 2x^3 - 7$ has at least two real roots.`, t`Sign changes on $(-3, 0)$ and $(0, 2)$.`,
         t`$p$ is continuous, with $p(-3) = 81 - 54 - 7 = 20 > 0$, $p(0) = -7 < 0$ and $p(2) = 16 + 16 - 7 = 25 > 0$.
 By the IVT there is a root in $(-3, 0)$ and another in $(0, 2)$.`],

@@ -18,8 +18,9 @@ As $h \to 0$ this tends to $-\frac{1}{(x + 1)^2}$.`],
 For $x \ne 0$: $f'(x) = 2x\sin\frac{1}{x} - \cos\frac{1}{x}$. The first term $\to 0$, but $\cos\frac{1}{x}$ has no limit as $x \to 0$ (it takes values $1$ and $-1$ along $x = \frac{1}{2n\pi}$ and $x = \frac{1}{(2n+1)\pi}$). So $\lim_{x\to 0} f'(x)$ doesn't exist and $f'$ is not continuous at $0$.`],
     ["deriv", 5, t`Find $a$ and $b$ so that $f(x) = \begin{cases} x^2 & x \le 1 \\ ax + b & x > 1\end{cases}$ is differentiable everywhere.`, t`$a = 2$, $b = -1$`,
         t`Continuity at $1$: $1 = a + b$. Matching derivatives at $1$: $2x\big|_{x=1} = 2 = a$. So $a = 2$ and $b = -1$.`],
-    ["deriv", 3, t`Differentiate $y = x^2 e^{3x}$.`, t`$y' = (2x + 3x^2)e^{3x}$`,
-        t`Product rule: $y' = 2x e^{3x} + x^2\cdot 3e^{3x} = (2x + 3x^2)e^{3x}$.`],
+    ["deriv", 4, t`Let $f(x) = x + e^x$. Show that $f$ has an inverse and find $(f^{-1})'(1)$.`, t`$\frac{1}{2}$`,
+        t`$f'(x) = 1 + e^x > 0$, so $f$ is strictly increasing, hence one-to-one, and its inverse is differentiable by the Inverse Function Theorem.
+$f(0) = 1$, so $(f^{-1})'(1) = \frac{1}{f'(0)} = \frac{1}{2}$.`],
     ["deriv", 4, t`Differentiate $y = \ln(\sec x + \tan x)$ and simplify.`, t`$y' = \sec x$`,
         t`$y' = \frac{\sec x\tan x + \sec^2 x}{\sec x + \tan x} = \frac{\sec x(\tan x + \sec x)}{\sec x + \tan x} = \sec x$.`],
     ["deriv", 5, t`Differentiate $y = x^{\sin x}$ for $x > 0$.`, t`$y' = x^{\sin x}\left(\cos x\ln x + \frac{\sin x}{x}\right)$`,
@@ -43,8 +44,10 @@ On this interval $\cos y > 0$, so $\cos y = \sqrt{1 - \sin^2 y} = \sqrt{1 - x^2}
     ["deriv", 5, t`Use logarithmic differentiation to find $y'$ for $y = \dfrac{(x^2 + 1)^3 (x - 1)^2}{\sqrt{x}}$.`, t`$y' = y\left(\frac{6x}{x^2 + 1} + \frac{2}{x - 1} - \frac{1}{2x}\right)$`,
         t`$\ln|y| = 3\ln(x^2 + 1) + 2\ln|x - 1| - \frac{1}{2}\ln x$.
 Differentiate: $\frac{y'}{y} = \frac{6x}{x^2 + 1} + \frac{2}{x - 1} - \frac{1}{2x}$, then multiply by $y$.`],
-    ["deriv", 3, t`Find all $x$ where the tangent line to $y = x^3 - 3x^2 + 1$ is horizontal.`, t`$x = 0$ and $x = 2$`,
-        t`$y' = 3x^2 - 6x = 3x(x - 2) = 0$ at $x = 0$ and $x = 2$.`],
+    ["deriv", 6, t`Let $f(x) = x^3 + x$ and $g = f^{-1}$. Find $g''(2)$.`, t`$-\frac{3}{32}$`,
+        t`$f(1) = 2$, so $g(2) = 1$. From $f(g(y)) = y$: $g'(y) = \frac{1}{f'(g(y))}$. Differentiating again,
+$g''(y) = -\frac{f''(g(y))\,g'(y)}{f'(g(y))^2} = -\frac{f''(g(y))}{f'(g(y))^3}$.
+$f'(1) = 4$ and $f''(1) = 6$, so $g''(2) = -\frac{6}{64} = -\frac{3}{32}$.`],
     ["deriv", 6, t`Find the equations of both tangent lines to $y = x^2$ that pass through the point $(1, -3)$.`, t`$y = 6x - 9$ and $y = -2x - 1$`,
         t`The tangent at $(a, a^2)$ is $y = a^2 + 2a(x - a)$. It passes through $(1, -3)$ when $-3 = a^2 + 2a(1 - a)$, i.e. $a^2 - 2a - 3 = 0$, so $a = 3$ or $a = -1$.
 $a = 3$: $y = 9 + 6(x - 3) = 6x - 9$. $a = -1$: $y = 1 - 2(x + 1) = -2x - 1$.`],
@@ -53,13 +56,15 @@ $a = 3$: $y = 9 + 6(x - 3) = 6x - 9$. $a = -1$: $y = 1 - 2(x + 1) = -2x - 1$.`],
 Suppose $\frac{d^n}{dx^n}(xe^x) = (x + n)e^x$. Then $\frac{d^{n+1}}{dx^{n+1}}(xe^x) = \frac{d}{dx}\left[(x + n)e^x\right] = e^x + (x + n)e^x = (x + n + 1)e^x$. $\blacksquare$`],
     ["deriv", 4, t`Show that $f(x) = |x - 2|$ is not differentiable at $x = 2$.`, t`The one-sided difference quotients are $1$ and $-1$.`,
         t`$\frac{f(2 + h) - f(2)}{h} = \frac{|h|}{h}$, which is $1$ for $h > 0$ and $-1$ for $h < 0$. The one-sided limits differ, so $f'(2)$ doesn't exist.`],
-    ["deriv", 3, t`Find $f''(x)$ for $f(x) = e^{x^2}$.`, t`$f''(x) = (2 + 4x^2)e^{x^2}$`,
-        t`$f'(x) = 2xe^{x^2}$. Product rule: $f''(x) = 2e^{x^2} + 2x\cdot 2xe^{x^2} = (2 + 4x^2)e^{x^2}$.`],
+    ["deriv", 4, t`Where is $f(x) = |x^2 - 1|$ differentiable? Find $f'$ where it exists.`, t`Everywhere except $x = \pm 1$; $f'(x) = 2x$ for $|x| > 1$ and $f'(x) = -2x$ for $|x| < 1$.`,
+        t`For $|x| > 1$, $f(x) = x^2 - 1$, so $f'(x) = 2x$. For $|x| < 1$, $f(x) = 1 - x^2$, so $f'(x) = -2x$.
+At $x = 1$ the left derivative is $-2$ and the right derivative is $2$, so $f$ is not differentiable there. $f$ is even, so the same happens at $x = -1$.`],
     ["deriv", 4, t`Suppose $g(1) = 3$ and $g'(1) = -2$. (a) If $f(x) = g(x)^2$, find $f'(1)$. (b) If $h(x) = g(x^2)$, find $h'(1)$.`, t`(a) $-12$ (b) $-4$`,
         t`(a) $f'(x) = 2g(x)g'(x)$, so $f'(1) = 2(3)(-2) = -12$.
 (b) $h'(x) = g'(x^2)\cdot 2x$, so $h'(1) = g'(1)\cdot 2 = -4$.`],
-    ["deriv", 3, t`Differentiate $y = \sin(\cos(x^2))$.`, t`$y' = -2x\sin(x^2)\cos(\cos(x^2))$`,
-        t`Chain rule twice: $y' = \cos(\cos x^2)\cdot(-\sin x^2)\cdot 2x$.`],
+    ["deriv", 6, t`Let $f(x) = x^2$ for rational $x$ and $f(x) = 0$ for irrational $x$. Show that $f$ is differentiable at $0$, and that $f$ is not continuous at $1$.`, t`$f'(0) = 0$; at $1$, rational and irrational sequences give different limits.`,
+        t`For $h \ne 0$, $\left|\frac{f(h) - f(0)}{h}\right| \le \frac{h^2}{|h|} = |h| \to 0$, so by the Squeeze Theorem $f'(0) = 0$.
+At $1$: take rationals $r_n \to 1$ and irrationals $s_n \to 1$. Then $f(r_n) = r_n^2 \to 1$ but $f(s_n) = 0$, so $\lim_{x\to 1} f(x)$ doesn't exist (sequential characterization) and $f$ is not continuous at $1$.`],
     ["deriv", 5, t`Find $\frac{dy}{dx}$ if $e^{xy} = x + y$.`, t`$y' = \frac{1 - ye^{xy}}{xe^{xy} - 1}$`,
         t`Differentiate: $e^{xy}(y + xy') = 1 + y'$. Collect $y'$: $y'(xe^{xy} - 1) = 1 - ye^{xy}$.`],
     ["deriv", 5, t`Show that the hyperbolas $x^2 - y^2 = a$ and $xy = b$ ($a, b \ne 0$) meet at right angles wherever they intersect.`, t`The product of the slopes is $-1$.`,
@@ -74,8 +79,11 @@ At an intersection point ($x, y \ne 0$ since $b \ne 0$) the product of the slope
     ["approx", 4, t`Use linearization to estimate $\sqrt[3]{28}$.`, t`$\sqrt[3]{28} \approx 3 + \frac{1}{27} = \frac{82}{27}$`,
         t`$f(x) = x^{1/3}$ at $a = 27$: $f(27) = 3$, $f'(27) = \frac{1}{3}\cdot 27^{-2/3} = \frac{1}{27}$.
 $L(28) = 3 + \frac{1}{27}(1) = \frac{82}{27} \approx 3.0370$.`],
-    ["approx", 3, t`Use linearization to estimate $\ln(1.02)$.`, t`$\approx 0.02$`,
-        t`$f(x) = \ln x$ at $a = 1$: $f(1) = 0$, $f'(1) = 1$, so $L(x) = x - 1$ and $\ln(1.02) \approx 0.02$.`],
+    ["approx", 5, t`Estimate $\sqrt{4.1}$ using linearization, and bound the error. Is the estimate too big or too small?`, t`$\approx 2.025$, error $\le \frac{1}{6400}$; too big.`,
+        t`At $a = 4$: $L(x) = 2 + \frac{x - 4}{4}$, so $L(4.1) = 2.025$.
+$f''(x) = -\frac{1}{4}x^{-3/2}$, so $|f''(x)| \le \frac{1}{4}\cdot 4^{-3/2} = \frac{1}{32}$ on $[4, 4.1]$.
+Error bound: $|f(x) - L(x)| \le \frac{M}{2}(x - a)^2 = \frac{1}{64}(0.1)^2 = \frac{1}{6400}$.
+$f'' < 0$, so $f$ is concave down and lies below its tangent line: the estimate is too big.`],
     ["approx", 5, t`Use linearization to estimate $\sqrt{1.1}$. Is your estimate too big or too small?`, t`$L(x) = 1 + \frac{x}{2}$; $\sqrt{1.1} \approx 1.05$, an overestimate.`,
         t`$f(0) = 1$, $f'(0) = \frac{1}{2}$, so $L(x) = 1 + \frac{x}{2}$ and $\sqrt{1.1} \approx 1.05$.
 $f''(x) = -\frac{1}{4}(1 + x)^{-3/2} < 0$, so $f$ is concave down and lies below its tangent line: the estimate is too big.`],
@@ -97,8 +105,9 @@ So $|x_n| = 2^n|x_0| \to \infty$: the iterates move away from the root $0$.`],
     ["approx", 5, t`The radius of a sphere is measured as $10$ cm with a possible error of $0.1$ cm. Use differentials to estimate the maximum error in the computed volume, and the relative error.`, t`About $40\pi \approx 126$ cm³, a relative error of about $3\%$.`,
         t`$V = \frac{4}{3}\pi r^3$, so $dV = 4\pi r^2\,dr = 4\pi(100)(0.1) = 40\pi$ cm³.
 Relative error: $\frac{dV}{V} = 3\frac{dr}{r} = 3(0.01) = 0.03$.`],
-    ["approx", 3, t`Use linearization to estimate $e^{0.05}$.`, t`$\approx 1.05$`,
-        t`At $a = 0$: $e^0 = 1$ and $(e^x)' = 1$, so $L(x) = 1 + x$ and $e^{0.05} \approx 1.05$.`],
+    ["approx", 4, t`Show that Newton's method for $f(x) = x^3 - 2x + 2$ starting at $x_0 = 0$ never converges.`, t`The iterates alternate $0, 1, 0, 1, \dots$`,
+        t`$f'(x) = 3x^2 - 2$. $x_1 = 0 - \frac{f(0)}{f'(0)} = 0 - \frac{2}{-2} = 1$, and $x_2 = 1 - \frac{f(1)}{f'(1)} = 1 - \frac{1}{1} = 0$.
+So the iterates cycle $0, 1, 0, 1, \dots$ and never converge (and neither is a root: $f(0) = 2$, $f(1) = 1$).`],
     ["approx", 6, t`Prove that $\sqrt{1 + x} \le 1 + \frac{x}{2}$ for all $x \ge -1$.`, t`Show $g(x) = 1 + \frac{x}{2} - \sqrt{1 + x}$ has minimum $0$ at $x = 0$.`,
         t`$g(0) = 0$ and $g'(x) = \frac{1}{2} - \frac{1}{2\sqrt{1 + x}}$ for $x > -1$.
 $g'(x) < 0$ for $-1 < x < 0$ and $g'(x) > 0$ for $x > 0$, so $g$ has its minimum at $x = 0$ (and $g(-1) = \frac{1}{2} \ge 0$). Hence $g(x) \ge 0$. $\blacksquare$`],

@@ -61,7 +61,6 @@ function poly(cs: number[], v = "x"): string {
 const plus = (k: number) => (k === 0 ? "" : k < 0 ? ` - ${-k}` : ` + ${k}`);
 /** coefficient in front of a symbol: 1 -> "", -1 -> "-", 3 -> "3" */
 const coef = (k: number) => (k === 1 ? "" : k === -1 ? "-" : `${k}`);
-const line = (m: number, k: number) => `y = ${poly([m, k])}`;
 const ePow = (k: number) => (k === 0 ? "1" : k === 1 ? "e" : `e^{${k}}`);
 
 type Draft = { prompt: string; answer: string; wrong: (string | number)[]; explanation: string } | null;
@@ -70,32 +69,60 @@ type Template = { topic: Topic; marks: number; make: (r: Rng) => Draft };
 // ---------- templates ----------
 const templates: Template[] = [
     // ---- absolute values ----
+    // ---- series & sup/inf (course notes ch. 1) ----
     {
-        topic: "abs",
+        topic: "seq",
         marks: 2,
         make: (r) => {
-            const a = int(r, 2, 5), b = nonzero(r, -9, 9), c = int(r, 1, 9);
-            const iv = (lo: string, hi: string) => t`x \in \left(${lo},\ ${hi}\right)`;
+            const p = int(r, 1, 4), q = int(r, p + 1, 7), s = pick(r, [1, 1, -1]), k = int(r, 0, 2), c = int(r, 1, 5);
+            if (gcd(p, q) !== 1) return null;
+            const sp = s * p;
+            const first = fr(c * sp ** k, q ** k);
+            const sum = fr(c * sp ** k * q, q ** k * (q - sp));
             return {
-                prompt: t`Solve $|${a}x${plus(b)}| < ${c}$.`,
-                answer: iv(fr(-c - b, a), fr(c - b, a)),
-                wrong: [iv(fr(-c + b, a), fr(c + b, a)), iv(fr(-c - b), fr(c - b)), iv(fr(-c, a) + plus(-b), fr(c, a) + plus(-b)), iv(fr(-c - b, a), fr(c + b, a))],
-                explanation: t`$|${a}x${plus(b)}| < ${c} \iff -${c} < ${a}x${plus(b)} < ${c}$. Subtract ${b} and divide by ${a}: $${fr(-c - b, a)} < x < ${fr(c - b, a)}$.`,
+                prompt: t`Find $\displaystyle\sum_{n=${k}}^{\infty} ${c === 1 ? "" : c}\left(${fr(sp, q)}\right)^{n}$.`,
+                answer: sum,
+                wrong: [fr(c * q, q - sp), fr(c * sp ** (k + 1) * q, q ** (k + 1) * (q - sp)), fr(c * sp ** k * q, q ** k * (q + sp)), first],
+                explanation: t`Geometric series with ratio $r = ${fr(sp, q)}$, $|r| < 1$, so it converges. First term (at $n = ${k}$): $${first}$. Sum $= \frac{\text{first term}}{1 - r} = ${first} \div ${fr(q - sp, q)} = ${sum}$.`,
             };
         },
     },
     {
-        topic: "abs",
+        topic: "seq",
+        marks: 1,
+        make: (r) => {
+            const a = int(r, 1, 5), b = int(r, -3, 5), c = int(r, 1, 5), d = int(r, 1, 6);
+            const div = t`\text{The series diverges.}`, conv = t`\text{The series converges.}`, inc = t`\text{The test is inconclusive.}`;
+            if (r() < 0.5) {
+                const term = t`\frac{${poly([a, b], "n")}}{${poly([c, d], "n")}}`;
+                return {
+                    prompt: t`What does the Divergence Test say about $\displaystyle\sum_{n=1}^{\infty} ${term}$?`,
+                    answer: div,
+                    wrong: [conv, inc, t`\text{The series converges to } ${fr(a, c)}.`],
+                    explanation: t`The terms $${term} \to ${fr(a, c)} \ne 0$, so the series diverges.`,
+                };
+            }
+            const term = r() < 0.5 ? t`\frac{${a}}{n + ${d}}` : t`\frac{${coef(a)}n}{n^2 + ${d}}`;
+            return {
+                prompt: t`What does the Divergence Test say about $\displaystyle\sum_{n=1}^{\infty} ${term}$?`,
+                answer: inc,
+                wrong: [div, conv, t`\text{The series converges to } 0.`],
+                explanation: t`The terms tend to $0$, and the Divergence Test only gives a conclusion when they don't. (This series does diverge, by comparison with $\sum \frac{1}{n}$, but not by this test.)`,
+            };
+        },
+    },
+    {
+        topic: "seq",
         marks: 2,
         make: (r) => {
-            const a = int(r, -6, 6), b = int(r, 1, 8);
-            const lo = a - b, hi = a + b;
-            return {
-                prompt: t`Which set is the solution of $|x${plus(-a)}| \ge ${b}$?`,
-                answer: t`x \le ${lo} \text{ or } x \ge ${hi}`,
-                wrong: [t`${lo} \le x \le ${hi}`, t`x \le ${-a - b} \text{ or } x \ge ${-a + b}`, t`x \le ${-hi} \text{ or } x \ge ${-lo}`, t`x \ge ${hi}`],
-                explanation: t`$|x${plus(-a)}| \ge ${b}$ means $x${plus(-a)} \le -${b}$ or $x${plus(-a)} \ge ${b}$, i.e. $x \le ${lo}$ or $x \ge ${hi}$.`,
-            };
+            const a = int(r, 1, 6), c = int(r, 1, 5), b = int(r, -6, 6);
+            if (a * c - b <= 0) return null;
+            const set = t`S = \left\{ \frac{${poly([a, b], "n")}}{n + ${c}} : n \in \mathbb{N} \right\}`;
+            const first = fr(a + b, 1 + c);
+            const why = t`$\frac{${poly([a, b], "n")}}{n + ${c}} = ${a} - \frac{${a * c - b}}{n + ${c}}$ increases with $n$ towards $${a}$ but never reaches it. So $\sup S = ${a}$ (not attained) and $\inf S = \min S = ${first}$, at $n = 1$.`;
+            if (r() < 0.5)
+                return { prompt: t`Let $${set}$. Find $\sup S$.`, answer: `${a}`, wrong: [first, fr(b, c), `${a + b}`, t`\text{S has no supremum}`], explanation: why };
+            return { prompt: t`Let $${set}$. Find $\inf S$.`, answer: first, wrong: [`${a}`, fr(b, c), "0", t`\text{S has no infimum}`], explanation: why };
         },
     },
     {
@@ -351,16 +378,37 @@ const templates: Template[] = [
 
     // ---- derivatives ----
     {
-        topic: "deriv",
+        topic: "lim",
         marks: 2,
         make: (r) => {
-            const a = nonzero(r, -4, 4), b = int(r, -6, 6), c = nonzero(r, -4, 4), d = int(r, -6, 6), x0 = int(r, -3, 3);
-            const ans = a * (c * x0 * x0 + d) + (a * x0 + b) * 2 * c * x0;
+            const a = nonzero(r, -5, 5), b = nonzero(r, -4, 4);
+            const inner = t`1 ${a < 0 ? "-" : "+"} ${coef(Math.abs(a))}x`;
+            if (r() < 0.5)
+                return {
+                    prompt: t`Find $\displaystyle\lim_{x\to 0} \frac{\ln(${inner})}{${coef(b)}x}$.`,
+                    answer: fr(a, b),
+                    wrong: [fr(b, a), fr(-a, b), "1", "0"],
+                    explanation: t`Write it as $${fr(a, b)}\cdot\frac{\ln(1 + u)}{u}$ with $u = ${coef(a)}x \to 0$. The fundamental log limit $\frac{\ln(1 + u)}{u} \to 1$ gives $${fr(a, b)}$.`,
+                };
             return {
-                prompt: t`Let $f(x) = (${poly([a, b])})(${poly([c, 0, d])})$. Find $f'(${x0})$.`,
-                answer: `${ans}`,
-                wrong: [`${a * 2 * c * x0}`, `${a * (c * x0 * x0 + d)}`, `${(a * x0 + b) * 2 * c * x0}`, `${ans + 2 * c}`, `${-ans}`],
-                explanation: t`Product rule: $f'(x) = ${a}(${poly([c, 0, d])}) + (${poly([a, b])})(${2 * c}x)$. At $x = ${x0}$: $${a}(${c * x0 * x0 + d}) + (${a * x0 + b})(${2 * c * x0}) = ${ans}$.`,
+                prompt: t`Find $\displaystyle\lim_{x\to 0} \left(${inner}\right)^{${b}/x}$.`,
+                answer: ePow(a * b),
+                wrong: [ePow(a), ePow(b), ePow(a + b), "1"],
+                explanation: t`Take logs: $\frac{${b}\ln(${inner})}{x} = ${a * b}\cdot\frac{\ln(1 + u)}{u}$ with $u = ${coef(a)}x \to 0$, which tends to $${a * b}$. So the limit is $${ePow(a * b)}$.`,
+            };
+        },
+    },
+    {
+        topic: "deriv",
+        marks: 3,
+        make: (r) => {
+            const a = int(r, 1, 4), b = int(r, -5, 5), x0 = nonzero(r, -2, 2);
+            const y0 = x0 ** 3 + a * x0 + b, fp = 3 * x0 * x0 + a;
+            return {
+                prompt: t`Let $f(x) = ${poly([1, 0, a, b])}$ and $g = f^{-1}$. Find $g''(${y0})$.`,
+                answer: fr(-6 * x0, fp ** 3),
+                wrong: [fr(1, fp), fr(6 * x0, fp ** 3), fr(-6 * x0, fp ** 2), fr(-1, fp * fp)],
+                explanation: t`$f(${x0}) = ${y0}$, so $g(${y0}) = ${x0}$. Differentiating $g'(y) = \frac{1}{f'(g(y))}$ gives $g''(y) = -\frac{f''(g(y))}{f'(g(y))^3}$. With $f'(${x0}) = ${fp}$ and $f''(${x0}) = ${6 * x0}$: $g''(${y0}) = ${fr(-6 * x0, fp ** 3)}$.`,
             };
         },
     },
@@ -368,30 +416,14 @@ const templates: Template[] = [
         topic: "deriv",
         marks: 2,
         make: (r) => {
-            const a = nonzero(r, -5, 5), b = int(r, -6, 6), c = nonzero(r, -4, 4), d = int(r, -6, 6), x0 = int(r, -2, 3);
-            const den = c * x0 + d;
-            if (den === 0 || a * d - b * c === 0) return null;
+            const a = nonzero(r, -3, 3), b = int(r, -5, 5), x0 = nonzero(r, -2, 2);
+            const m = 2 * a * x0, k = a * x0 * x0 + b - m * x0;
+            const mk = (mm: number, kk: number) => t`m = ${mm},\ k = ${kk}`;
             return {
-                prompt: t`Let $f(x) = \dfrac{${poly([a, b])}}{${poly([c, d])}}$. Find $f'(${x0})$.`,
-                answer: fr(a * d - b * c, den * den),
-                wrong: [fr(b * c - a * d, den * den), fr(a * d - b * c, den), fr(a, c), fr(a * d + b * c, den * den)],
-                explanation: t`Quotient rule: $f'(x) = \frac{${a}(${poly([c, d])}) - ${c}(${poly([a, b])})}{(${poly([c, d])})^2} = \frac{${a * d - b * c}}{(${poly([c, d])})^2}$. At $x = ${x0}$ the denominator is $${den * den}$.`,
-            };
-        },
-    },
-    {
-        topic: "deriv",
-        marks: 2,
-        make: (r) => {
-            const a = nonzero(r, -3, 3), b = int(r, -3, 3), n = int(r, 2, 4), x0 = nonzero(r, -2, 2);
-            const inner = a * x0 * x0 + b;
-            if (inner === 0) return null;
-            const ans = n * inner ** (n - 1) * 2 * a * x0;
-            return {
-                prompt: t`Let $f(x) = (${poly([a, 0, b])})^{${n}}$. Find $f'(${x0})$.`,
-                answer: `${ans}`,
-                wrong: [`${n * inner ** (n - 1)}`, `${n * inner ** n * 2 * a * x0}`, `${(2 * a * x0) ** n}`, `${n * inner ** (n - 1) * 2 * a}`],
-                explanation: t`Chain rule: $f'(x) = ${n}(${poly([a, 0, b])})^{${n - 1}}\cdot ${2 * a}x$. At $x = ${x0}$: $${n}\cdot(${inner})^{${n - 1}}\cdot(${2 * a * x0}) = ${ans}$.`,
+                prompt: t`Find $m$ and $k$ so that $f(x) = \begin{cases} ${poly([a, 0, b])} & x \le ${x0} \\ mx + k & x > ${x0} \end{cases}$ is differentiable at $x = ${x0}$.`,
+                answer: mk(m, k),
+                wrong: [mk(m, a * x0 * x0 + b), mk(a * x0, a * x0 * x0 + b - a * x0 * x0), mk(-m, k), mk(m, -k)],
+                explanation: t`Differentiable at $${x0}$ needs continuity there, $${a * x0 * x0 + b} = ${x0}m + k$, and matching one-sided derivatives, $m = ${2 * a}(${x0}) = ${m}$. Then $k = ${k}$.`,
             };
         },
     },
@@ -497,17 +529,30 @@ const templates: Template[] = [
 
     // ---- approximation ----
     {
-        topic: "approx",
+        topic: "cont",
         marks: 2,
         make: (r) => {
-            const a = nonzero(r, -3, 3), b = int(r, -6, 6), c = int(r, -6, 6), x0 = nonzero(r, -3, 3);
-            const y0 = a * x0 * x0 + b * x0 + c, m = 2 * a * x0 + b, k = y0 - m * x0;
-            if (m === 0) return null;
+            const p = int(r, 1, 5), a = int(r, -2, 2);
+            const L = -((a + 1) ** 3 + p * (a + 1)), U = -(a ** 3 + p * a);
+            const q = int(r, L + 1, U - 1);
+            if (q <= L || q >= U) return null;
+            const f = (x: number) => x ** 3 + p * x + q;
+            let lo = a, hi = a + 1;
+            const steps: string[] = [];
+            for (let i = 0; i < 2; i++) {
+                const m = (lo + hi) / 2, v = f(m);
+                if (v === 0) return null;
+                steps.push(t`$f(${m}) ${v > 0 ? ">" : "<"} 0$, keep $[${v > 0 ? lo : m}, ${v > 0 ? m : hi}]$`);
+                if (v > 0) hi = m;
+                else lo = m;
+            }
+            const iv = (x: number, y: number) => t`\left[${x},\ ${y}\right]`;
+            const quarters = [0, 1, 2, 3].map((i) => iv(a + i / 4, a + (i + 1) / 4));
             return {
-                prompt: t`Find the tangent line to $y = ${poly([a, b, c])}$ at $x = ${x0}$.`,
-                answer: line(m, k),
-                wrong: [line(m, y0), line(m, -k), line(y0, k), line(m, k + m)],
-                explanation: t`$y' = ${poly([2 * a, b])}$, so the slope is $${m}$ and the point is $(${x0}, ${y0})$. Then $y = ${y0} + ${m}(x - (${x0}))$, i.e. $${line(m, k)}$.`,
+                prompt: t`$f(x) = ${poly([1, 0, p, q])}$ has a root in $[${a}, ${a + 1}]$. Which interval contains it after two steps of the bisection method?`,
+                answer: iv(lo, hi),
+                wrong: [...quarters.filter((x) => x !== iv(lo, hi)), iv(a, a + 0.5), iv(a + 0.5, a + 1)],
+                explanation: t`$f(${a}) = ${f(a)} < 0 < f(${a + 1}) = ${f(a + 1)}$. Then ${steps.join("; ")}.`,
             };
         },
     },
@@ -698,21 +743,14 @@ const templates: Template[] = [
         topic: "apps",
         marks: 3,
         make: (r) => {
-            if (r() < 0.5) {
-                const k = int(r, 2, 30), P = 4 * k;
-                return {
-                    prompt: t`A rectangle has perimeter $${P}$. What is its largest possible area?`,
-                    answer: `${k * k}`,
-                    wrong: [`${4 * k * k}`, `${2 * k * k}`, `${k * (k + 1)}`, `${P}`],
-                    explanation: t`With sides $x$ and $${P / 2} - x$, $A = x(${P / 2} - x)$ and $A' = ${P / 2} - 2x = 0$ at $x = ${k}$. The square gives $A = ${k * k}$.`,
-                };
-            }
-            const k = int(r, 2, 25), L = 4 * k;
+            const k = int(r, 1, 3), c = int(r, -20, 20), M = 2 * k ** 3;
+            const n = Math.abs(c) < M ? 3 : Math.abs(c) === M ? 2 : 1;
+            const why = n === 3 ? "The local max is positive and the local min is negative, so there is one root on each of the three monotone pieces." : n === 2 ? "One of them is exactly $0$, so that root is a double root: two distinct real solutions." : "Both have the same sign, so only one monotone piece crosses zero.";
             return {
-                prompt: t`A farmer has $${L}$ m of fence to enclose a rectangle along a straight river (no fence on the river side). What is the maximum area?`,
-                answer: `${2 * k * k}`,
-                wrong: [`${k * k}`, fr(L * L, 9), `${4 * k * k}`, `${k * k + k}`],
-                explanation: t`Sides $x, x$ (perpendicular) and $${L} - 2x$: $A = x(${L} - 2x)$, $A' = ${L} - 4x = 0$ at $x = ${k}$, so $A = ${k}\cdot ${2 * k} = ${2 * k * k}$.`,
+                prompt: t`How many real solutions does $${poly([1, 0, -3 * k * k, c])} = 0$ have?`,
+                answer: `${n}`,
+                wrong: ["0", "1", "2", "3"].filter((x) => x !== `${n}`),
+                explanation: t`$f'(x) = 3(x^2 - ${k * k})$: $f$ increases, decreases on $(-${k}, ${k})$, then increases. Local max $f(-${k}) = ${M + c}$, local min $f(${k}) = ${c - M}$. ` + why,
             };
         },
     },
@@ -720,20 +758,14 @@ const templates: Template[] = [
         topic: "apps",
         marks: 2,
         make: (r) => {
-            const k = int(r, 1, 6), r0 = int(r, 2, 10);
-            if (r() < 0.5) {
-                return {
-                    prompt: t`A circle's radius grows at $${k}$ cm/s. How fast is its area growing when $r = ${r0}$ cm (in cm²/s)?`,
-                    answer: t`${2 * r0 * k}\pi`,
-                    wrong: [t`${r0 * r0 * k}\pi`, t`${2 * r0}\pi`, t`${r0 * k}\pi`, t`${4 * r0 * k}\pi`],
-                    explanation: t`$A = \pi r^2 \Rightarrow \frac{dA}{dt} = 2\pi r\frac{dr}{dt} = 2\pi(${r0})(${k}) = ${2 * r0 * k}\pi$.`,
-                };
-            }
+            const a = nonzero(r, -6, 6), b = int(r, -5, 5), c = int(r, -5, 5);
+            const lo = a > 0 ? fr(-a, 2) : "0", hi = a > 0 ? "0" : fr(-a, 2);
+            const iv = (x: string, y: string) => t`\left(${x},\ ${y}\right)`;
             return {
-                prompt: t`A sphere's radius grows at $${k}$ cm/s. How fast is its volume growing when $r = ${r0}$ cm (in cm³/s)?`,
-                answer: t`${4 * r0 * r0 * k}\pi`,
-                wrong: [t`${fr(4 * r0 ** 3 * k, 3)}\pi`, t`${4 * r0 * r0}\pi`, t`${2 * r0 * r0 * k}\pi`, t`${4 * r0 * k}\pi`],
-                explanation: t`$V = \frac{4}{3}\pi r^3 \Rightarrow \frac{dV}{dt} = 4\pi r^2\frac{dr}{dt} = 4\pi(${r0 * r0})(${k}) = ${4 * r0 * r0 * k}\pi$.`,
+                prompt: t`On which interval is $f(x) = ${poly([1, a, 0, b, c])}$ concave down?`,
+                answer: iv(lo, hi),
+                wrong: [t`(-\infty,\ ${lo}) \cup (${hi},\ \infty)`, a > 0 ? iv(`${-a}`, "0") : iv("0", `${-a}`), a > 0 ? iv(fr(-a, 4), "0") : iv("0", fr(-a, 4)), t`\text{nowhere}`],
+                explanation: t`$f''(x) = 12x^2 ${plus(6 * a)}x = 6x(2x ${plus(a)})$, which is negative strictly between its roots $0$ and $${fr(-a, 2)}$.`,
             };
         },
     },
@@ -779,7 +811,7 @@ export function getMCQs(): MCQ[] {
             const choices = shuffle(r, [d.answer, ...shuffle(r, wrong).slice(0, 3)]);
             seen.add(d.prompt);
             out.push({
-                id: `M${String(out.length + 1).padStart(4, "0")}`,
+                id: `Q${String(out.length + 1).padStart(4, "0")}`,
                 topic: tpl.topic,
                 marks: tpl.marks,
                 prompt: d.prompt,

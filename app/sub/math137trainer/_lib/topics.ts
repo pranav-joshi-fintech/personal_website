@@ -1,13 +1,13 @@
 export const TOPICS = {
     abs: "Absolute values & inequalities",
-    seq: "Sequences",
+    seq: "Sequences & series",
     lim: "Limits",
     cont: "Continuity & IVT",
     deriv: "Derivatives",
     approx: "Linear approximation & Newton's method",
     mvt: "Mean Value Theorem",
     lhop: "L'Hôpital's rule",
-    apps: "Extrema, sketching & optimization",
+    apps: "Extrema & curve sketching",
 } as const;
 
 export type Topic = keyof typeof TOPICS;

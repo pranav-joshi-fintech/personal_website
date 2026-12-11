@@ -4,8 +4,9 @@ const t = String.raw;
 
 // Mean Value Theorem (18) and L'Hôpital's rule (16)
 const rows: Row[] = [
-    ["mvt", 3, t`Verify that Rolle's Theorem applies to $f(x) = x^2 - 4x + 3$ on $[1, 3]$ and find every $c$ it guarantees.`, t`$c = 2$`,
-        t`$f$ is a polynomial (continuous and differentiable) and $f(1) = 0 = f(3)$. $f'(c) = 2c - 4 = 0$ gives $c = 2 \in (1, 3)$.`],
+    ["mvt", 6, t`Suppose $f$ is differentiable on $\mathbb{R}$, $f'(x) = f(x)$ for all $x$, and $f(0) = 1$. Prove that $f(x) = e^x$.`, t`Show $g(x) = f(x)e^{-x}$ is constant.`,
+        t`Let $g(x) = f(x)e^{-x}$. Then $g'(x) = f'(x)e^{-x} - f(x)e^{-x} = 0$ for all $x$.
+A function with zero derivative on an interval is constant (a consequence of the MVT), so $g(x) = g(0) = 1$, i.e. $f(x) = e^x$. $\blacksquare$`],
     ["mvt", 6, t`Prove that $x^3 + 3x + 1 = 0$ has exactly one real root.`, t`IVT for existence, Rolle for uniqueness.`,
         t`Existence: $f(x) = x^3 + 3x + 1$ is continuous, $f(-1) = -3 < 0$ and $f(0) = 1 > 0$, so the IVT gives a root.
 Uniqueness: if $f(a) = f(b) = 0$ with $a < b$, Rolle's Theorem gives $c$ with $f'(c) = 3c^2 + 3 = 0$, impossible. $\blacksquare$`],
@@ -35,8 +36,9 @@ So $g$ is strictly increasing on $[1, \infty)$ and $g(x) > g(1) = 0$ for $x > 1$
     ["mvt", 6, t`Prove that $x^4 + 4x + c = 0$ has at most two real roots, for any constant $c$.`, t`$f'$ has only one root, so Rolle limits $f$ to two roots.`,
         t`$f'(x) = 4x^3 + 4 = 4(x + 1)(x^2 - x + 1)$, which is zero only at $x = -1$.
 If $f$ had three roots $a < b < d$, Rolle's Theorem would give roots of $f'$ in $(a, b)$ and in $(b, d)$, two different roots. Contradiction. $\blacksquare$`],
-    ["mvt", 3, t`Find the $c$ guaranteed by the MVT for $f(x) = \sqrt{x}$ on $[1, 9]$.`, t`$c = 4$`,
-        t`The average slope is $\frac{3 - 1}{8} = \frac{1}{4}$, and $f'(c) = \frac{1}{2\sqrt{c}} = \frac{1}{4}$ gives $\sqrt{c} = 2$, so $c = 4$.`],
+    ["mvt", 3, t`Suppose $f$ is differentiable on $[1, 4]$, $f(1) = 2$ and $3 \le f'(x) \le 5$ for all $x$. Find the best possible bounds on $f(4)$.`, t`$11 \le f(4) \le 17$`,
+        t`By the MVT, $f(4) - f(1) = 3f'(c)$ for some $c \in (1, 4)$, so $9 \le f(4) - 2 \le 15$, i.e. $11 \le f(4) \le 17$.
+Both bounds are attained, by $f(x) = 2 + 3(x - 1)$ and $f(x) = 2 + 5(x - 1)$.`],
     ["mvt", 6, t`Show that $10 + \frac{1}{22} < \sqrt{101} < 10 + \frac{1}{20}$.`, t`$\sqrt{101} - 10 = \frac{1}{2\sqrt{c}}$ with $100 < c < 101$.`,
         t`By the MVT on $\sqrt{x}$ over $[100, 101]$: $\sqrt{101} - 10 = \frac{1}{2\sqrt{c}}$ for some $c \in (100, 101)$.
 Then $10 < \sqrt{c} < \sqrt{101} < 11$, so $\frac{1}{22} < \frac{1}{2\sqrt{c}} < \frac{1}{20}$. $\blacksquare$`],
@@ -57,16 +59,17 @@ Rolle's Theorem needs differentiability on all of $(-1, 1)$, so it doesn't apply
 Since $0 < \frac{1}{1 + c^2} \le 1$, the inequality follows. $\blacksquare$`],
 
     // ---- L'Hôpital ----
-    ["lhop", 3, t`Find $\displaystyle\lim_{x\to 0}\frac{e^x - 1 - x}{x^2}$.`, t`$\frac{1}{2}$`,
-        t`$\frac{0}{0}$. L'Hôpital: $\frac{e^x - 1}{2x}$, still $\frac{0}{0}$. Again: $\frac{e^x}{2} \to \frac{1}{2}$.`],
+    ["lhop", 5, t`Find $\displaystyle\lim_{x\to 0^+}(1 + \sin 2x)^{1/x}$.`, t`$e^2$`,
+        t`Let $y = (1 + \sin 2x)^{1/x}$, so $\ln y = \frac{\ln(1 + \sin 2x)}{x}$, a $\frac{0}{0}$ form.
+L'Hôpital: $\frac{2\cos 2x/(1 + \sin 2x)}{1} \to 2$. So $\ln y \to 2$ and, since $e^x$ is continuous, $y \to e^2$.`],
     ["lhop", 4, t`Find $\displaystyle\lim_{x\to 0}\frac{x - \sin x}{x^3}$.`, t`$\frac{1}{6}$`,
         t`Three applications of L'Hôpital: $\frac{1 - \cos x}{3x^2} \to \frac{\sin x}{6x} \to \frac{\cos x}{6} \to \frac{1}{6}$.`],
     ["lhop", 4, t`Find $\displaystyle\lim_{x\to 0^+} x\ln x$.`, t`$0$`,
         t`Rewrite as $\frac{\ln x}{1/x}$ ($\frac{-\infty}{\infty}$). L'Hôpital: $\frac{1/x}{-1/x^2} = -x \to 0$.`],
     ["lhop", 5, t`Find $\displaystyle\lim_{x\to 0^+} x^x$.`, t`$1$`,
         t`$x^x = e^{x\ln x}$, and $x\ln x \to 0$ (write it as $\frac{\ln x}{1/x}$ and use L'Hôpital). So $x^x \to e^0 = 1$.`],
-    ["lhop", 3, t`Find $\displaystyle\lim_{x\to\infty}\frac{x^2}{e^x}$.`, t`$0$`,
-        t`$\frac{\infty}{\infty}$, twice: $\frac{2x}{e^x} \to \frac{2}{e^x} \to 0$.`],
+    ["lhop", 4, t`Find $\displaystyle\lim_{x\to\infty} x^{1/x}$.`, t`$1$`,
+        t`$\ln\left(x^{1/x}\right) = \frac{\ln x}{x}$, an $\frac{\infty}{\infty}$ form. L'Hôpital: $\frac{1/x}{1} \to 0$. So $x^{1/x} = e^{\ln x / x} \to e^0 = 1$.`],
     ["lhop", 6, t`Find $\displaystyle\lim_{x\to 0}\left(\frac{1}{x} - \frac{1}{\sin x}\right)$.`, t`$0$`,
         t`Combine: $\frac{\sin x - x}{x\sin x}$, which is $\frac{0}{0}$.
 L'Hôpital: $\frac{\cos x - 1}{\sin x + x\cos x}$, still $\frac{0}{0}$. Again: $\frac{-\sin x}{2\cos x - x\sin x} \to \frac{0}{2} = 0$.`],
