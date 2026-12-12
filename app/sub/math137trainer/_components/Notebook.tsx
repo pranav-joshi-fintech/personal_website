@@ -5,6 +5,7 @@
 // Ink is stored in page coordinates, so it zooms with the page.
 
 import { memo, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { safeSet } from "../_lib/storage";
 
 export const PAGE_WIDTH = 820;
 const MIN_WRITING_SPACE = 1100; // page units of blank paper below the question
@@ -35,17 +36,15 @@ function loadInk(key: string): Stroke[] {
 
 function saveInk(key: string, strokes: Stroke[]) {
     try {
+        // when storage is full, safeSet drops the oldest questions' ink to make room
+        const saved = strokes.length > 0 && safeSet(INK_PREFIX + key, JSON.stringify(strokes), key);
+        if (!saved) localStorage.removeItem(INK_PREFIX + key);
         const index: string[] = JSON.parse(localStorage.getItem(INK_INDEX) || "[]").filter((k: string) => k !== key);
-        if (strokes.length === 0) {
-            localStorage.removeItem(INK_PREFIX + key);
-        } else {
-            localStorage.setItem(INK_PREFIX + key, JSON.stringify(strokes));
-            index.push(key);
-        }
+        if (saved) index.push(key);
         while (index.length > INK_LIMIT) localStorage.removeItem(INK_PREFIX + index.shift());
-        localStorage.setItem(INK_INDEX, JSON.stringify(index));
+        safeSet(INK_INDEX, JSON.stringify(index));
     } catch {
-        // storage full or unavailable: ink just won't persist
+        // storage unavailable: ink just won't persist
     }
 }
 
@@ -237,7 +236,7 @@ export default memo(function Notebook({ inkKey, children }: { inkKey: string; ch
 
     useEffect(() => {
         settingsRef.current = settings;
-        localStorage.setItem("m137:tools", JSON.stringify(settings));
+        safeSet("m137:tools", JSON.stringify(settings));
     }, [settings]);
 
     const syncHistory = () =>

@@ -1,6 +1,7 @@
 // Progress tracking and the "Smart" picker. Everything lives in localStorage.
 
 import { TOPICS, type Topic } from "./topics";
+import { safeSet } from "./storage";
 
 export type Kind = "written" | "mcq";
 export type Item = { id: string; topic: Topic; marks: number };
@@ -44,8 +45,8 @@ export function record(results: Results, recent: Recent, item: Item, kind: Kind,
         },
     };
     const nextRecent = [...recent, { kind, ok, slow }].slice(-30);
-    localStorage.setItem(RESULTS_KEY, JSON.stringify(next));
-    localStorage.setItem(RECENT_KEY, JSON.stringify(nextRecent));
+    safeSet(RESULTS_KEY, JSON.stringify(next));
+    safeSet(RECENT_KEY, JSON.stringify(nextRecent));
     return { results: next, recent: nextRecent, slow };
 }
 

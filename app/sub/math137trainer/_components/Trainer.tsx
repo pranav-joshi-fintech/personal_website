@@ -9,6 +9,7 @@ import { getMCQs } from "../_lib/mcq";
 import { TOPICS, type FinalQ, type MCQ, type Topic } from "../_lib/topics";
 import { CHAPTERS, SKILLS, chaptersOf, skillChapter } from "../_lib/skills";
 import { downloadSave, mergeWith, overwriteWith, parseSave, type SaveFile } from "../_lib/savefile";
+import { safeSet } from "../_lib/storage";
 import { loadRecent, loadResults, record, smartPick, topicMastery, type Kind, type Recent, type Results } from "../_lib/progress";
 
 type Order = "smart" | "random" | "topic" | "marks-asc" | "marks-desc";
@@ -217,9 +218,9 @@ export default function Trainer() {
     };
 
     useEffect(() => {
-        localStorage.setItem("m137:filters", JSON.stringify(filters));
-        localStorage.setItem("m137:kind", kind);
-        localStorage.setItem("m137:timer", timerOn ? "on" : "off");
+        safeSet("m137:filters", JSON.stringify(filters));
+        safeSet("m137:kind", kind);
+        safeSet("m137:timer", timerOn ? "on" : "off");
     }, [filters, kind, timerOn]);
 
     // timer
